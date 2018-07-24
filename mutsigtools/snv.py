@@ -1,0 +1,242 @@
+# Author: Jonathan Huggins <jhuggins@mit.edu>
+# Functions related to single nucleotide variants
+
+import os
+import numpy as np
+import pandas
+from collections import namedtuple
+
+from .mutsig import construct_substitution_types
+
+### Generating substitutions for SNV data ###
+
+# Relabel to distinguish the strand containing the C or T before substitution
+def translate(s,fr,to):
+    return ''.join([(to[fr.index(si)] if si in fr else si) for si in s])
+
+
+def swap_strand(s):
+    a = list(translate(s, 'ATCG', 'TAGC'))
+    a[0], a[2] = a[2], a[0]
+    return ''.join(a)
+
+
+def swap_maybe(s):
+    if s[4] in ['A', 'G']:
+        return swap_strand(s)
+    else:
+        return s
+
+def standardize_ref_context(s):
+    """Standardize reference context so ref is either C or T"""
+    if s[len(s)//2] in ['A', 'G']:
+        return translate(s, 'ATCG', 'TAGC')[::-1]
+    else:
+        return s
+
+
+def add_substitution_info(data, context_key, alt_key, ref_key='ref', trinucleotide_key='trinucleotide'):
+    """data is a pandas dataframe"""
+    # extract trinucleotide contexts
+    context = data[context_key]
+    context_lens = context.str.len()
+    context_length = context_lens[0]
+    assert (context_lens == context_length).all()
+    if context_length % 2 == 1:
+        print('  context length is odd ({})'.format(context_length))
+    else:
+        print('  context length is even ({}); '.format(context_length)
+              + 'removing first base in context')
+        context = context.str[1:]
+        context_length -= 1
+        data[context_key] = context
+    center_ind = context_length // 2
+    data[ref_key] = context.str[center_ind]
+    data[trinucleotide_key] = context.apply(
+        lambda s: s[center_ind-1] + 'x' + s[center_ind+1])
+    invalid_context = data[trinucleotide_key].str.contains('N')
+    invalid_alt = (data[alt_key] == data[ref_key]) | (data[alt_key] == 'N')
+    if invalid_context.any() or invalid_alt.any():
+        print('  some invalid data')
+        invalid_inds = np.where(
+            (invalid_context | invalid_alt).astype(bool).values)[0]
+        print('  invalid inds =', invalid_inds)
+        data.drop(data.index[invalid_inds], inplace=True)
+
+    # Form substitution class labels for the data
+    substitutions = data.apply(lambda row: '{} {} > {}'.format(
+        row[trinucleotide_key], row[ref_key], row[alt_key][0]),
+                               axis=1)
+    substitutions = substitutions.apply(swap_maybe)
+    data['substitutions'] = substitutions
+    substitution_types = construct_substitution_types()
+    # Convert substitution labels to integer indices
+    data['subnum'] = substitutions.apply(
+        lambda sub: substitution_types.index(sub))
+    # add standardized ref context (so ref read is either C or T)
+    data['std_ref_context'] = context.apply(standardize_ref_context)
+
+
+### Location-level SNV processing ###
+
+LocationLevelData = namedtuple('LocationLevelData',
+                               ['mutation_counts', 'covariates',
+                                'read_counts', 'is_somatic'])
+
+def add_location_level_info(data, is_somatic):
+    add_substitution_info(data, 'REF_BASES', 'ALT', 'REF')
+    # compute total reads
+    data['AD'] = data['ALT_AD'] + data['REF_AD']
+    data['is_somatic'] = is_somatic
+
+
+def construct_location_level_data(data, generate_covariates, for_training=True,
+                                  **kwargs):
+    if for_training:
+        tau = data['is_somatic'].astype(int).values
+    else:
+        tau = None
+    #Z = data.loc[:,covariate_names].astype(float).values
+    Z = generate_covariates(data, **kwargs)
+    X = np.zeros((data.shape[0], 96), dtype=int)
+    sub_inds = data['subnum'].astype(int).values
+    X[np.arange(X.shape[0]),sub_inds] = data['ALT_AD'].astype(int).values
+    C = data['AD'].astype(int).values
+
+    return LocationLevelData(X, Z, C, tau)
+
+
+def save_location_level_snv_data(fname, lldata):
+    np.savez_compressed(fname, X=lldata.mutation_counts, Z=lldata.covariates,
+                        C=lldata.read_counts, tau=lldata.is_somatic)
+
+
+def load_location_level_snv_data(fname):
+    with np.load(fname) as data:
+        return LocationLevelData(data['X'], data['Z'], data['C'], data['tau'])
+
+
+def generate_location_level_snv_data(fname, is_somatic=None,
+                                     generate_covariates=None,
+                                     for_training=True,
+                                     save=True, reload=True):
+    if os.path.isdir(fname):
+        ll_fname = os.path.join(fname, 'all-data.npz')
+    else:
+        ll_fname = os.path.splitext(fname)[0] + '-ll.npz'
+    if reload and os.path.isfile(ll_fname):
+        print('loading already generated data from', ll_fname)
+        return load_location_level_snv_data(ll_fname)
+    else:
+        if is_somatic is None or generate_covariates is None:
+            raise ValueError('is_somatic and generate_covariates must be specified unless reloading data')
+        print('loading tsv file(s) from', fname)
+        if os.path.isdir(fname):
+            dfs = [pandas.read_csv(os.path.join(fname, f), sep='\t')
+                   for f in os.listdir(fname) if f.endswith('.tsv')]
+            data = pandas.concat(dfs, ignore_index=True)
+        else:
+            data = pandas.read_csv(fname, sep='\t')
+        print('processing data')
+        add_location_level_info(data, is_somatic)
+        lldata = construct_location_level_data(data, generate_covariates,
+                                               for_training)
+        if save:
+            print('saving generated data to', ll_fname)
+            save_location_level_snv_data(ll_fname, lldata)
+        return lldata
+
+
+def merge_location_level_snv_data(*args):
+    Xs, Zs, Cs, taus = zip(*args)
+    X = np.concatenate(Xs)
+    Z = np.concatenate(Zs)
+    C = np.concatenate(Cs)
+    if np.any([tau is None for tau in taus]):
+        tau = None
+    else:
+        tau = np.concatenate(taus)
+    return LocationLevelData(X, Z, C, tau)
+
+### Computing substitution counts ###
+
+
+def snv2substcounts(data, context_key='ref_context', alt_key='alt_allele',
+                    alt_count_key='alt_count', ref_key='ref', id_key='sample_id'):
+    """data is a pandas dataframe"""
+    # extract trinucleotide contexts
+#     context = data['ref_context']
+#     context_lens = context.str.len()
+#     context_length = context_lens[0]
+#     assert (context_lens == context_length).all()
+#     assert context_length % 2 == 1
+#     center_ind = int((context_length - 1) / 2)
+#     data['center'] = context.str[center_ind]
+#     data['trinucleotide'] = context.apply(lambda s: s[center_ind-1] + 'x' + s[center_ind+1])
+
+#     # Form substitution class labels for the data
+#     substitutions = data.apply(lambda row: '{} {} > {}'.format(row['trinucleotide'], row['center'], row['alt_allele']), axis=1)
+#     substitutions = substitutions.apply(swap_maybe)
+#     substitution_types = construct_substitution_types()
+#     # Convert substitution labels to integer indices
+#     data['subnum'] = substitutions.apply(lambda sub: substitution_types.index(sub))
+    add_substitution_info(data, context_key, alt_key, ref_key=ref_key)
+    has_alt_key = 'has_alt'
+    data[has_alt_key] = data[alt_count_key] > 0
+
+    if id_key is not None:
+        # the following line would be WRONG: only count each alt once, no matter what the count
+        # counts = data.groupby([id_key,'subnum']).agg({alt_count_key : np.sum})[alt_count_key]
+        counts = data.groupby([id_key,'subnum']).agg({has_alt_key : np.sum})[has_alt_key]
+        sample_list = data[id_key].unique()
+        Xs = { sid : np.zeros(96, dtype=int) for sid in sample_list }
+        for (sid, ind), cnt in counts.iteritems():
+            Xs[sid][ind] = cnt
+        return Xs
+    else:
+        counts = data.groupby('subnum').agg({has_alt_key : np.sum})[has_alt_key]
+        Xs = {'sample' : np.zeros(96, dtype=int)}
+        for ind, cnt in counts.iteritems():
+            Xs['sample'][ind] = cnt
+        return Xs
+
+
+def save_substcounts_data(fname, Xs):
+    with open(fname, 'w') as f:
+        for sid, X in Xs.items():
+            print(sid, file=f)
+            X.tofile(f, sep=' ')
+            print(file=f)
+
+
+def load_substcounts_data(fname):
+    Xs = {}
+    with open(fname) as f:
+        while True:
+            sid_line = f.readline()
+            if sid_line == '':
+                break
+            X = np.fromstring(f.readline(), sep=" ", dtype=int)
+            Xs[sid_line[:-1]] = X
+    return Xs
+
+
+def convert_snv2substcounts(fname, save=True, reload=True, **kwargs):
+    subst_fname = os.path.splitext(fname)[0] + '-substcounts.txt'
+    if reload and os.path.isfile(subst_fname):
+        print('loading already converted data from', subst_fname)
+        return load_substcounts_data(subst_fname)
+    else:
+        if os.path.isdir(fname):
+            dfs = [pandas.read_csv(os.path.join(fname, f), sep='\t') for f in os.listdir(fname) if f.endswith('.tsv')]
+            data = pandas.concat(dfs, ignore_index=True)
+        else:
+            data = pandas.read_csv(fname, sep='\t')
+        Xs = snv2substcounts(data, **kwargs)
+        if save:
+            print('saving converted data to', subst_fname)
+            save_substcounts_data(subst_fname, Xs)
+        return Xs
+
+
+### Manipulating mutation signatures ###
