@@ -2,11 +2,13 @@
 # Analyzing mutational signatures
 
 from collections import namedtuple
+import datetime
+import os.path
 
 import numpy as np
 import h5py
 
-from . import plotting, mutsig, inference
+from . import plotting, mutsig, inference, util
 
 ### Loading Data for Analysis ###
 
@@ -16,7 +18,9 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
                                                  'loadings_samples',
                                                  'mean_loadings',
                                                  'mutsigs_samples',
-                                                 'mean_mutsigs'
+                                                 'mean_mutsigs',
+                                                 'filename',
+                                                 'runtime',
                                                  ])
 
 def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
@@ -27,58 +31,105 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
                                          axis=-1).squeeze()
         significant_components = mean_expected_loadings > cutoff
         n_significant_components = np.sum(significant_components)
-        if verbose:
-            print(n_significant_components, 'significant components',
-                  'with expected loadings of',
-                  ', '.join(['{:.2f}'.format(x) for x in
-                             mean_expected_loadings[significant_components]]))
         mutsigs_samples = sample_file['signatures'].value[significant_components]
         loadings_samples = sample_file['loadings'].value[significant_components]
         # loading_samples_all = sample_file['loadings'].value
-    # samples.close()
+        if 'runtime' in sample_file:
+            runtime = sample_file['runtime'].value
+        else:
+            runtime = np.nan
+    if verbose:
+        print(n_significant_components, 'significant components',
+              'with expected loadings of',
+              ', '.join(['{:.2f}'.format(x) for x in
+                         mean_expected_loadings[significant_components]]))
+        if np.isnan(runtime):
+            runtime_str = 'not recorded'
+        elif runtime > 10:
+            runtime_str = str(datetime.timedelta(seconds=int(runtime)))
+        else:
+            runtime_str = util.format_seconds(runtime)
+        print('runtime was', runtime_str)
     mean_loadings = np.mean(loadings_samples, axis=2)
     mean_mutsigs = np.mean(mutsigs_samples, axis=2)
     mean_mutsigs /= np.sum(mean_mutsigs, axis=1, keepdims=True)
     sig_names = ['{}{}'.format(name_prefix, i+1)
                  for i in range(n_significant_components)]
     return MutSigInference(sig_names,
-                           expected_loadings_samples, mean_expected_loadings,
+                           expected_loadings_samples[:,significant_components],
+                           mean_expected_loadings[significant_components],
                            loadings_samples, mean_loadings,
-                           mutsigs_samples, mean_mutsigs)
+                           mutsigs_samples, mean_mutsigs,
+                           filename, runtime)
 
 
 ### Visualizations ###
 
 
-def basic_mugsig_inference_analysis(msi, top=2):
-    plotting.plot_mutsig_grid(msi.mutsigs_samples, msi.sig_names, n_cols=2,
-                              col_size=8, include_labels=False,
-                              title='Inferred Mutational Signatures')
-    plotting.plot_loadings_matrix(msi.loadings_samples, msi.sig_names)
-    plotting.plot_loadings_grid(msi.loadings_samples, msi.sig_names)
+def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
+                                    loadings_analysis=True, top=2,
+                                    use_cosmic=True, save_path=None):
+    if save_path is not None:
+        sourcebase = os.path.splitext(os.path.split(msi.filename)[1])[0]
+        save_template = os.path.join(save_path, sourcebase) + '-{}'
+        mutsig_grid_file = save_template.format('mutsigs.pdf')
+        loadings_matrix_file = save_template.format('loadings-matrix.pdf')
+        loadings_grid_file = save_template.format('loadings-grid.pdf')
+        mutsig_comparison_base = save_template.format('COSMIC-comparison')
+    else:
+        mutsig_grid_file = None
+        loadings_matrix_file = None
+        loadings_grid_file = None
+        mutsig_comparison_base = None
+    if mutsigs_analysis:
+        names = ['{} ($\mu =$ {:.2f})'.format(name, load)
+                 for name, load in zip(msi.sig_names,
+                                       msi.mean_expected_loadings)]
+        plotting.plot_mutsig_grid(msi.mutsigs_samples, names,
+                                  subst_type=subst_type, n_cols=1, # = 2
+                                  col_size=16, include_labels=False, # = 8
+                                  title='Inferred Mutational Signatures',
+                                  save_path=mutsig_grid_file)
+    if loadings_analysis:
+        plotting.plot_loadings_matrix(msi.loadings_samples, msi.sig_names,
+                                      save_path=loadings_matrix_file)
+        plotting.plot_loadings_grid(msi.loadings_samples, msi.sig_names,
+                                    save_path=loadings_grid_file)
 
-    alexandrov_sigs, alexandrov_sigs_names = mutsig.cosmic_signatures()
-    matches, errors = compare_signatures(msi.mutsigs_samples, msi.sig_names,
-                                         alexandrov_sigs, alexandrov_sigs_names,
-                                         top=top)
-    return alexandrov_sigs, alexandrov_sigs_names, matches, errors
+    if mutsigs_analysis:
+        if use_cosmic and (subst_type is None or subst_type == 'SBS'):
+            sigs, sig_names = mutsig.cosmic_signatures()
+        else:
+            sigs, sig_names = mutsig.alexandrov2018_signatures(subst_type)
+        matches, errors = compare_signatures(msi.mutsigs_samples, msi.sig_names,
+                                             sigs,  sig_names,
+                                             top=top, subst_type=subst_type,
+                                             save_path_base=mutsig_comparison_base)
+        return sigs, sig_names, matches, errors
+
 
 _R_HAT_CUTOFF = 1.1
 
-def check_mugsig_inference_quality(msi):
+def check_mugsig_inference_quality(msi, thin=1, **kwargs):
     check_sample_quality(np.swapaxes(msi.expected_loadings_samples, 1, 2),
-                         'the expected loadings (mu)')
+                         'the expected loadings (mu)',
+                         thin, **kwargs)
     for i, loading_samples in enumerate(msi.loadings_samples):
         check_sample_quality(loading_samples.T[np.newaxis,:,:],
-                             'the loadings (theta_{})'.format(i))
+                             'the loadings (theta_{})'.format(i+1),
+                             thin, **kwargs)
     for i, mutsig_samples in enumerate(msi.mutsigs_samples):
         check_sample_quality(mutsig_samples.T[np.newaxis,:,:],
-                             'the mutational signatures (r_{})'.format(i))
+                             'the mutational signatures (r_{})'.format(i+1),
+                             thin, **kwargs)
 
 
-def check_sample_quality(samples, name=None):
+def check_sample_quality(samples, name=None, thin=1, **kwargs):
     name = name or 'the parameter'
-    R_hats = inference.gelman_rubin_diagonostic(samples, norm_ord=None)
+    if thin > 1:
+        samples = samples[:,::thin]
+    R_hats = inference.gelman_rubin_diagonostic(samples, norm_ord=None,
+                                                **kwargs)
     n_too_big = np.sum(R_hats > _R_HAT_CUTOFF)
     if n_too_big == 0:
         print('The samples for {} looks good. All Rhat values are under {:.1f}'.format(
@@ -112,7 +163,8 @@ def match_signatures(sigs, pool, error_fun=None, top=1):
 
 
 def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
-                       error_fun=cosine_dissimilarity, plot=True):
+                       subst_type=None, error_fun=cosine_dissimilarity,
+                       plot=True, save_path_base=None):
     """Find best signatures matches from a pool of candidates"""
     if sigs.ndim == 3:
         mean_sigs = np.mean(sigs, axis=2)
@@ -120,10 +172,17 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         mean_sigs = sigs
     matches, errors = match_signatures(mean_sigs, pool, error_fun, top)
     if plot:
+        if save_path_base is not None:
+            matches_file = save_path_base + '.pdf'
+            matches_grid_file = save_path_base + '-grid.pdf'
+        else:
+            matches_file = None
+            matches_grid_file = None
         plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
-                                     pool, pool_names)
+                                     pool, pool_names, subst_type, matches_file)
         if sigs.ndim == 3:
             plotting.plot_mutsig_matches_scatter(matches, errors,
                                                  sigs, sig_names,
-                                                 pool, pool_names)
+                                                 pool, pool_names,
+                                                 subst_type, matches_grid_file)
     return matches, errors

@@ -49,6 +49,24 @@ def load_signatures(fname, n_substitutions=96):
     return r, sig_names
 
 
+def alexandrov2018_signatures(subst_type=None):
+    if subst_type is None or subst_type == 'SBS':
+        filename = 'sigProfiler_SBS_signatures_2018_03_28.csv'
+        n_skip_cols = 2
+    elif subst_type == 'DBS':
+        filename = 'sigProfiler_DBS_signatures.csv'
+        n_skip_cols = 1
+    elif subst_type == 'INDEL':
+        filename = 'sigProfiler_ID_signatures.csv'
+        n_skip_cols = 1
+    else:
+        raise ValueError('invalid substitution type "{}"'.format(subst_type))
+    sigs = pandas.read_csv(data_file_path(filename))
+    r = sigs.iloc[:,n_skip_cols:].values.T
+    sig_names = sigs.columns.values[n_skip_cols:]
+    return r, sig_names
+
+
 def cosmic_signatures(version='2015'):
     if version == '2015':
         # load new Alexandrov signatures

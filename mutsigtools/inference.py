@@ -8,7 +8,8 @@ from scipy.stats import multivariate_normal
 
 
 
-def gelman_rubin_diagonostic(samples, multivariate=False, norm_ord=np.inf):
+def gelman_rubin_diagonostic(samples, multivariate=False,
+                             norm_ord=np.inf, splits=2):
     """Calculate the Gelman-Rubin statistic.
 
     Gelman, Andrew, and Donald B. Rubin. "Inference from iterative simulation
@@ -37,10 +38,12 @@ def gelman_rubin_diagonostic(samples, multivariate=False, norm_ord=np.inf):
     """
     if samples.shape[0] == 1:
         n_samples = samples.shape[1]
-        if n_samples % 2 == 1:
-            samples = samples[:,:-1,:]
-        return gelman_rubin_diagonostic(samples.reshape((2,n_samples//2,-1)),
-                                        multivariate, norm_ord)
+        splits = max(2, int(splits))
+        if n_samples % splits != 0:
+            samples = samples[:,:-(n_samples % splits),:]
+        return gelman_rubin_diagonostic(
+            samples.reshape((splits,n_samples//splits,-1)),
+            multivariate, norm_ord)
 
     is_1d = len(samples.shape) == 2
     if not multivariate and not is_1d:

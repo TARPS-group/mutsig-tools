@@ -8,54 +8,97 @@ import seaborn as sns
 
 from . import mutsig
 
-_COLORS = ['b', 'k', 'r', '.5', 'g', 'm']
-_PALETTE =  sum([[c]*16 for c in _COLORS], [])
+make_palette = lambda cnts, colors: sum([[c]*cnt for cnt, c in
+                                         zip(cnts, colors)], [])
+
+TRI_SBS_NAMES = ['C > A', 'C > G', 'C > T', 'T > A', 'T > C', 'T > G']
+TRI_SBS_COLORS = ['b', 'k', 'r', '.5', 'g', 'm']
+TRI_SBS_TYPE_COUNTS = [16] * 6
+TRI_SBS_PALETTE =  make_palette(TRI_SBS_TYPE_COUNTS, TRI_SBS_COLORS)
+
+DBS_NAMES = ['AC > NN', 'AT > NN', 'CC > NN', 'CG > NN', 'CT > NN',
+             'GC > NN', 'TA > NN', 'TC > NN', 'TG > NN', 'TT > NN']
+DBS_COLORS = np.array([[151,195,220], [27, 99, 164],
+                       [165, 219, 120], [44, 146, 34],
+                       [248, 133, 135], [217, 0, 22],
+                       [250, 178, 93], [248, 106, 9],
+                       [190, 160, 204], [86, 40, 136]]) / 255
+DBS_TYPE_COUNTS = [9, 6, 9, 6, 9, 6, 6, 9, 9, 9]
+DBS_PALETTE = make_palette(DBS_TYPE_COUNTS, DBS_COLORS)
+
+INDEL_NAMES = ['C del', 'T del', 'C in', 'T in',
+               '2bp del', '3bp del', '4bp del', '5+bp del',
+               '2db in', '3bp in', '4bp in', '5+bp in',
+               '', '', 'mh del', '']
+INDEL_COLORS = np.array(
+    [[250, 177, 92], [248, 107, 9], [162, 217, 120], [46, 147, 35],
+     [252, 189, 167], [249, 117, 87], [235, 45, 39], [171, 0, 21],
+     [198, 217, 239], [131, 184, 215], [60, 133, 189], [23, 78, 154],
+     [219, 218, 235], [167, 166, 207], [115, 109, 175], [78, 43, 137]]) / 255
+INDEL_TYPE_COUNTS = [6] * 12 + [1,2,3,5]
+INDEL_PALETTE = make_palette(INDEL_TYPE_COUNTS, INDEL_COLORS)
 
 
-def _add_subs_to_plot(ax=None):
+def _get_subst_type_plotting_info(subst_type=None):
+    if subst_type is None or subst_type == 'SBS':
+        return (TRI_SBS_NAMES, TRI_SBS_COLORS, TRI_SBS_TYPE_COUNTS,
+                TRI_SBS_PALETTE)
+    elif subst_type == 'DBS':
+        return DBS_NAMES, DBS_COLORS, DBS_TYPE_COUNTS, DBS_PALETTE
+    elif subst_type == 'INDEL':
+        return INDEL_NAMES, INDEL_COLORS, INDEL_TYPE_COUNTS, INDEL_PALETTE
+    else:
+        raise ValueError('invalid substitution type "{}"'.format(subst_type))
+
+
+def _add_substitution_types_to_plot(subst_type=None, ax=None):
     if ax is None:
         ax = plt.gca()
+    names, colors, counts, _ = _get_subst_type_plotting_info(subst_type)
     ymin, ymax = ax.get_ylim()
     shift = .05*(ymax - ymin)
     ax.set_ylim(ymin=ymin-3*shift)
-    for i, (sub, c) in enumerate(zip(mutsig.substitutions(), _COLORS)):
-        ax.plot([16*i, 16*(i+1)], [ymin-shift, ymin-shift], c)
-        ax.text(16*i+2, ymin-2.5*shift, sub, fontsize=14)
+    inds = np.cumsum([0] + counts)
+    for i, (sub, c) in enumerate(zip(names, colors)):
+        ax.plot([inds[i], inds[i+1]-1], [ymin-shift, ymin-shift], c=c,
+                linewidth=6)
+        ax.text((inds[i] + inds[i+1])/2, ymin-2.5*shift, sub, fontsize=14,
+                horizontalalignment='center')
 
 
-def _plot_mutsig_simple(sig, ax=None, ylim=None):
+def _plot_mutsig_simple(sig, subst_type=None, ax=None, ylim=None):
     if ax is None:
         ax = plt.gca()
-    # for j, c in enumerate(_COLORS):
+    # for j, c in enumerate(TRI_SBS_COLORS):
     #     inds = range(16*j,16*(j+1))
     #     ax.stem(inds,sig[inds], linefmt=c, markerfmt='None', basefmt='None')
-    sns.barplot(x=list(range(sig.size)), y=sig, ax=ax, palette=_PALETTE, ci=None,
+    names, colors, counts, palette = _get_subst_type_plotting_info(subst_type)
+    sns.barplot(x=list(range(sig.size)), y=sig, ax=ax, palette=palette, ci=None,
                 alpha=.5)
     ax.get_xaxis().set_visible(False)
     if ylim is not None:
         plt.ylim(ylim)
-    _add_subs_to_plot(ax)
+    _add_substitution_types_to_plot(subst_type, ax)
 
 
-def plot_mutsig(sig_samples, simple=False, ax=None, ylim=None,
+def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
                 include_labels=False):
     if simple:
-        _plot_mutsig_simple(np.mean(sig_samples, axis=1), ax, ylim)
+        _plot_mutsig_simple(np.mean(sig_samples, axis=1), subst_type, ax, ylim)
         return
     if sig_samples.ndim < 2:
-        _plot_mutsig_simple(sig_samples, ax, ylim)
+        _plot_mutsig_simple(sig_samples, subst_type, ax, ylim)
         return
     if ax is None:
         ax = plt.gca()
-    # sig_samples is I x num_samples
-    # palette =  sum([[c]*16 for c in _COLORS], [])
+    names, colors, counts, palette = _get_subst_type_plotting_info(subst_type)
     ci_data = np.percentile(sig_samples.T, [0, 5, 50, 95, 100], axis=0)
-    ci_df = pandas.DataFrame(ci_data, columns=mutsig.substitution_names())
+    ci_df = pandas.DataFrame(ci_data) #, columns=names)
     #sns.barplot(data=df, ci='sd', orient='h', ax=ax)
-    sns.barplot(data=sig_samples.T, ax=ax, ci=None, palette=_PALETTE, orient='v',
+    sns.barplot(data=sig_samples.T, ax=ax, ci=None, palette=palette, orient='v',
                 alpha=.5)
     g = sns.boxplot(data=ci_df, whis=[50,50], showfliers=False, orient='v',
-                    ax=ax, linewidth=0, palette=_PALETTE)
+                    ax=ax, linewidth=0, palette=palette)
     if ylim is not None:
         plt.ylim(ylim)
     if include_labels:
@@ -64,13 +107,15 @@ def plot_mutsig(sig_samples, simple=False, ax=None, ylim=None,
     else:
         g.set_xticklabels([])
         ax.get_xaxis().set_visible(False)
-        _add_subs_to_plot(ax)
+        _add_substitution_types_to_plot(subst_type, ax)
 
 
-def plot_mutsig_grid(sig_samples, sig_names=None, save_path=None,
-                     col_size=15, row_size=6, n_cols=1,
-                     include_labels=False, title=None):
+def plot_mutsig_grid(sig_samples, sig_names=None, subst_type=None,
+                     save_path=None, col_size=15, row_size=6, n_cols=1,
+                     normalize=False, include_labels=False, title=None):
     # sig_samples is n_signatures x n_substitutions [x n_monte_carlo_samples]
+    if normalize:
+        sig_samples = sig_samples / np.sum(sig_samples, axis=1, keepdims=True)
     n_sigs = sig_samples.shape[0]
     n_rows = (n_sigs + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols,
@@ -79,7 +124,7 @@ def plot_mutsig_grid(sig_samples, sig_names=None, save_path=None,
     for i in range(n_sigs):
         rind = int(i / n_cols)
         cind = int(i % n_cols)
-        plot_mutsig(sig_samples[i], ax=axes[rind, cind],
+        plot_mutsig(sig_samples[i], subst_type=subst_type, ax=axes[rind, cind],
                     include_labels=include_labels)
         if sig_names is None:
             axes[rind, cind].set_title('New Signature {}'.format(i+1))
@@ -96,9 +141,9 @@ def plot_mutsig_grid(sig_samples, sig_names=None, save_path=None,
     plt.show()
 
 
-def plot_mutsig_comparison(sigs_lists, names_lists, save_path=None,
-                           col_size=15, row_size=6, include_labels=False,
-                           title=None):
+def plot_mutsig_comparison(sigs_lists, names_lists, subst_type=None,
+                           save_path=None, col_size=15, row_size=6,
+                           include_labels=False, title=None):
     if len(sigs_lists) == 0:
         raise ValueError('sigs_lists cannot be empty')
     if len(sigs_lists) != len(names_lists):
@@ -110,7 +155,8 @@ def plot_mutsig_comparison(sigs_lists, names_lists, save_path=None,
                              sharey=False, sharex=True)
     for cind, sigs_list in enumerate(sigs_lists):
         for rind, sig in enumerate(sigs_list):
-            plot_mutsig(sig, ax=axes[rind, cind], include_labels=include_labels)
+            plot_mutsig(sig, subst_type=subst_type, ax=axes[rind, cind],
+                        include_labels=include_labels)
             axes[rind, cind].set_title(names_lists[cind][rind])
     sns.despine()
     if title is not None:
@@ -123,23 +169,28 @@ def plot_mutsig_comparison(sigs_lists, names_lists, save_path=None,
 
 ## Plot Matching Mutational Signatures
 
-def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names):
+def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names,
+                        subst_type=None, save_path=None):
     top = errors.shape[1]
     sigs_lists = [sigs] + [pool[matches[:,j]] for j in range(top)]
     names_lists = [sig_names] + [['{} ({:.2f})'.format(pool_names[m], e)
                                   for m, e in zip(m_list, e_list)]
                                     for m_list, e_list in zip(matches.T, errors.T)]
-    plot_mutsig_comparison(sigs_lists, names_lists,
-                           title='Comparison of Best Signature Matches')
+    plot_mutsig_comparison(sigs_lists, names_lists, subst_type=subst_type,
+                           title='Comparison of Best Signature Matches',
+                           save_path=save_path)
 
 
 def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
-                                pool, pool_names,
+                                pool, pool_names, subst_type=None,
+                                save_path=None,
                                 title='Comparison of Best Signature Matches'):
     top = errors.shape[1]
     num_sigs = len(sig_names)
     if sigs.ndim != 3:
         raise ValueError('Only signatures with MC samples are supports')
+    names, colors, counts, _ = _get_subst_type_plotting_info(subst_type)
+    inds = np.cumsum([0] + counts)
     row_size = 5.25
     col_size = 6
     fig, axes = plt.subplots(num_sigs, top,
@@ -154,21 +205,24 @@ def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
             ax.plot([0,max_val],[0,max_val], '-k')
             psig = pool[matches[i, j]]
             legend_items = []
-            for k, c in enumerate(_COLORS):
-                inds = range(16*k,16*(k+1))
-                legend_items.append(ax.errorbar(psig[inds], mean_sig[inds],
-                                                yerr=yerr[:,inds], fmt='o',
-                                                c=c)[0])
+            for k, c in enumerate(colors):
+                plot_inds = range(inds[k], inds[k+1])
+                legend_items.append(ax.errorbar(psig[plot_inds],
+                                                mean_sig[plot_inds],
+                                                yerr=yerr[:,plot_inds],
+                                                fmt='o', c=c)[0])
             ax.set_xlabel(pool_names[matches[i, j]])
             if j == 0:
                 ax.set_ylabel(sig_names[i])
             if i == 0 and j == top-1:
-                ax.legend(legend_items, mutsig.substitutions(),
+                ax.legend(legend_items, names,
                           bbox_to_anchor=(1.05, 1), loc=2, borderaxespad=0.)
     if title is not None:
         plt.suptitle(title)
         plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*num_sigs)))
     sns.despine()
+    if save_path is not None:
+        plt.savefig(save_path, bbox_inches='tight')
     plt.show()
 
 ## Plotting Loadings ##
@@ -209,7 +263,7 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
     for i in range(n_samples):
         rind = int(i / n_cols)
         cind = int(i % n_cols)
-        plot_loading(loadings_samples[:,i,:], sig_names, sample_names[i],
+        plot_loading(loadings_samples[:,i], sig_names, sample_names[i],
                      get_color, normalize, axes[rind, cind], name_dict,
                      **kwargs)
         if i == 0 and legend_args is not None:
@@ -219,7 +273,9 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
     sns.despine()
     if title is not None:
         plt.suptitle(title)
-        plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
+        top = 1. - 1.75/(row_size*n_rows)
+        print(top)
+        plt.subplots_adjust(top=max(.9, .97))
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show()
@@ -232,7 +288,8 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, save_path=None,
         loadings = np.mean(loadings_samples, axis=-1)
     else:
         loadings = loadings_samples
-    plt.figure()
+    n_signatures, n_samples = loadings.shape
+    plt.figure(figsize=(.9*n_samples, 3 + .95*n_signatures))
     ax = plt.gca()
     normalized_loadings = loadings / np.sum(loadings, axis=0, keepdims=True)
     df = pandas.DataFrame(normalized_loadings, sig_names)

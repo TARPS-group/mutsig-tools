@@ -59,8 +59,12 @@ def format_seconds(secs):
         t, u = secs * 1e6, 'microsec'
     elif secs < 1e0:
         t, u = secs * 1e3, 'millisec'
-    else:
+    elif secs < 60:
         t, u = secs, 'sec'
+    elif secs < 3600:
+        t, u = secs / 60, 'min'
+    else:
+        t, u = secs / 3600, 'hrs'
     return '%.03f %s' % (t, u)
 
 
