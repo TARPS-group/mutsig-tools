@@ -43,7 +43,7 @@ def load_signatures(fname, n_substitutions=96):
     r = np.array(data.values[:,1:], dtype=float).T
     assert r.shape[1] == n_substitutions
     # normalize
-    r /= np.sum(r, 1)[:,np.newaxis]
+    r /= np.sum(r, axis=1, keepdims=True)
     sig_names = list(data)[1:]
     assert(r.shape[0] == len(sig_names))
     return r, sig_names
@@ -63,6 +63,7 @@ def alexandrov2018_signatures(subst_type=None):
         raise ValueError('invalid substitution type "{}"'.format(subst_type))
     sigs = pandas.read_csv(data_file_path(filename))
     r = sigs.iloc[:,n_skip_cols:].values.T
+    r /= np.sum(r, axis=1, keepdims=True)
     sig_names = sigs.columns.values[n_skip_cols:]
     return r, sig_names
 
