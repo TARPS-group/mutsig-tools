@@ -181,9 +181,9 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
             matches_file = None
             matches_grid_file = None
             use_pdf = False
-        # plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
-        #                              pool, pool_names, subst_type, matches_file,
-        #                              pages)
+        plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
+                                     pool, pool_names, subst_type, matches_file,
+                                     pages)
         if sigs.ndim == 3:
             plotting.plot_mutsig_matches_scatter(matches, errors,
                                                  sigs, sig_names,
