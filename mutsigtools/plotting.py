@@ -1,5 +1,6 @@
 import matplotlib
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 
 import numpy as np
 import pandas
@@ -112,10 +113,23 @@ def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
 
 def plot_mutsig_grid(sig_samples, sig_names=None, subst_type=None,
                      save_path=None, col_size=15, row_size=6, n_cols=1,
-                     normalize=False, include_labels=False, title=None):
-    # sig_samples is n_signatures x n_substitutions [x n_monte_carlo_samples]
+                     normalize=False, include_labels=False, title=None,
+                     pages=False):
     if normalize:
         sig_samples = sig_samples / np.sum(sig_samples, axis=1, keepdims=True)
+    if pages:
+        _plot_mutsig_grid_pages(sig_samples, sig_names, subst_type,
+                                save_path, col_size, row_size, n_cols,
+                                include_labels)
+    else:
+        _plot_mutsig_grid(sig_samples, sig_names, subst_type,
+                          save_path, col_size, row_size, n_cols,
+                          include_labels, title)
+
+
+def _plot_mutsig_grid(sig_samples, sig_names, subst_type, save_path,
+                      col_size, row_size, n_cols, include_labels, title):
+    # sig_samples is n_signatures x n_substitutions [x n_monte_carlo_samples]
     n_sigs = sig_samples.shape[0]
     n_rows = (n_sigs + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols,
@@ -141,13 +155,55 @@ def plot_mutsig_grid(sig_samples, sig_names=None, subst_type=None,
     plt.show()
 
 
+def _plot_mutsig_grid_pages(sig_samples, sig_names, subst_type, save_path,
+                            col_size, row_size, n_cols, include_labels):
+    # sig_samples is n_signatures x n_substitutions [x n_monte_carlo_samples]
+    if save_path is None:
+        raise ValueError('must provide save_path')
+    n_sigs = sig_samples.shape[0]
+    n_rows = (n_sigs + n_cols - 1) // n_cols
+    with PdfPages(save_path) as pdf:
+        for rind in range(n_rows):
+            fig, axes = plt.subplots(1, n_cols,
+                                     figsize=(col_size*n_cols, row_size),
+                                     sharey=False, sharex=False, squeeze=False)
+            for cind in range(n_cols):
+                sig_ind = rind*n_cols + cind
+                ax = axes[0, cind]
+                if sig_ind < n_sigs:
+                    plot_mutsig(sig_samples[sig_ind], subst_type=subst_type,
+                                ax=ax, include_labels=include_labels)
+                    if sig_names is None:
+                        ax.set_title('New Signature {}'.format(sig_ind+1))
+                    else:
+                        ax.set_title(sig_names[sig_ind])
+                else:
+                    ax.set_axis_off()
+            sns.despine()
+            pdf.savefig(box_inches='tight')
+            plt.show()
+            plt.close()
+
+
 def plot_mutsig_comparison(sigs_lists, names_lists, subst_type=None,
                            save_path=None, col_size=15, row_size=6,
-                           include_labels=False, title=None):
+                           include_labels=False, title=None, pages=False):
     if len(sigs_lists) == 0:
         raise ValueError('sigs_lists cannot be empty')
     if len(sigs_lists) != len(names_lists):
         raise ValueError('lengths of sigs_lists and names_lists must be equal')
+    if pages:
+        _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
+                                      save_path, col_size, row_size,
+                                      include_labels)
+    else:
+        _plot_mutsig_comparison(sigs_lists, names_lists, subst_type,
+                                save_path, col_size, row_size,
+                                include_labels, title)
+
+
+def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
+                            col_size, row_size, include_labels, title):
     n_cols = len(sigs_lists)
     n_rows = len(sigs_lists[0])
     fig, axes = plt.subplots(n_rows, n_cols,
@@ -167,10 +223,34 @@ def plot_mutsig_comparison(sigs_lists, names_lists, subst_type=None,
     plt.show()
 
 
+def _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
+                                  save_path, col_size, row_size,
+                                  include_labels):
+    if save_path is None:
+        raise ValueError('must provide save_path')
+    n_cols = len(sigs_lists)
+    n_rows = len(sigs_lists[0])
+    with PdfPages(save_path) as pdf:
+        for rind in range(n_rows):
+            fig, axes = plt.subplots(1, n_cols,
+                                     figsize=(col_size*n_cols, row_size),
+                                     sharey=False, sharex=True, squeeze=False)
+            for cind, sigs_list in enumerate(sigs_lists):
+                sig = sigs_list[rind]
+                ax = axes[0, cind]
+                plot_mutsig(sig, subst_type=subst_type, ax=ax,
+                            include_labels=include_labels)
+                ax.set_title(names_lists[cind][rind])
+            sns.despine()
+            pdf.savefig(box_inches='tight')
+            plt.show()
+            plt.close()
+
+
 ## Plot Matching Mutational Signatures
 
 def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names,
-                        subst_type=None, save_path=None):
+                        subst_type=None, save_path=None, pages=False):
     top = errors.shape[1]
     sigs_lists = [sigs] + [pool[matches[:,j]] for j in range(top)]
     names_lists = [sig_names] + [['{} ({:.2f})'.format(pool_names[m], e)
@@ -178,17 +258,31 @@ def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names,
                                     for m_list, e_list in zip(matches.T, errors.T)]
     plot_mutsig_comparison(sigs_lists, names_lists, subst_type=subst_type,
                            title='Comparison of Best Signature Matches',
-                           save_path=save_path)
+                           save_path=save_path, pages=pages)
 
 
 def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
                                 pool, pool_names, subst_type=None,
                                 save_path=None,
-                                title='Comparison of Best Signature Matches'):
+                                title='Comparison of Best Signature Matches',
+                                pages=False):
+    if sigs.ndim != 3:
+        raise ValueError('Only signatures with MC samples are supported')
+    if pages:
+        _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
+                                           pool, pool_names, subst_type,
+                                           save_path)
+    else:
+        _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
+                                     pool, pool_names, subst_type,
+                                     save_path, title)
+
+
+def _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
+                                 pool, pool_names, subst_type, save_path,
+                                 title):
     top = errors.shape[1]
     num_sigs = len(sig_names)
-    if sigs.ndim != 3:
-        raise ValueError('Only signatures with MC samples are supports')
     names, colors, counts, _ = _get_subst_type_plotting_info(subst_type)
     inds = np.cumsum([0] + counts)
     row_size = 5.25
@@ -224,6 +318,45 @@ def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show()
+
+
+def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
+                                       pool, pool_names, subst_type, save_path):
+    top = errors.shape[1]
+    num_sigs = len(sig_names)
+    names, colors, counts, _ = _get_subst_type_plotting_info(subst_type)
+    inds = np.cumsum([0] + counts)
+    row_size = 5.25
+    col_size = 6
+    with PdfPages(save_path) as pdf:
+        for i, sig in enumerate(sigs):
+            fig, axes = plt.subplots(1, top, squeeze=False,
+                                     figsize=(col_size*top, row_size))
+            mean_sig = np.mean(sig, axis=-1)
+            ranges = np.percentile(sig.T, [5, 95], axis=0)
+            yerr = np.abs(ranges - mean_sig)
+            max_val = max(sig.max(), pool[matches[i]].max())
+            for j in range(top):
+                ax = axes[0, j]
+                ax.plot([0,max_val],[0,max_val], '-k')
+                psig = pool[matches[i, j]]
+                legend_items = []
+                for k, c in enumerate(colors):
+                    plot_inds = range(inds[k], inds[k+1])
+                    legend_items.append(ax.errorbar(psig[plot_inds],
+                                                    mean_sig[plot_inds],
+                                                    yerr=yerr[:,plot_inds],
+                                                    fmt='o', c=c)[0])
+                ax.set_xlabel(pool_names[matches[i, j]])
+                if j == 0:
+                    ax.set_ylabel(sig_names[i])
+                if j == top-1:
+                    ax.legend(legend_items, names, bbox_to_anchor=(1.05, 1),
+                              loc=2, borderaxespad=0.)
+            pdf.savefig(box_inches='tight')
+            plt.show()
+            plt.close()
+
 
 ## Plotting Loadings ##
 

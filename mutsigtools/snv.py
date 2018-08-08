@@ -7,6 +7,7 @@ import pandas
 from collections import namedtuple
 
 from .mutsig import construct_substitution_types
+from .util import create_folder_if_not_exist
 
 ### Generating substitutions for SNV data ###
 
@@ -62,6 +63,8 @@ def add_substitution_info(data, context_key, alt_key, ref_key='ref', trinucleoti
             (invalid_context | invalid_alt).astype(bool).values)[0]
         print('  invalid inds =', invalid_inds)
         data.drop(data.index[invalid_inds], inplace=True)
+        data.reset_index(drop=True, inplace=True)
+
 
     # Form substitution class labels for the data
     substitutions = data.apply(lambda row: '{} {} > {}'.format(
@@ -74,14 +77,16 @@ def add_substitution_info(data, context_key, alt_key, ref_key='ref', trinucleoti
     data['subnum'] = substitutions.apply(
         lambda sub: substitution_types.index(sub))
     # add standardized ref context (so ref read is either C or T)
-    data['std_ref_context'] = context.apply(standardize_ref_context)
+    std_str = 'std_' if context_key.islower() else 'STD_'
+    data[std_str + context_key] = data[context_key].apply(standardize_ref_context)
 
 
 ### Location-level SNV processing ###
 
 LocationLevelData = namedtuple('LocationLevelData',
                                ['mutation_counts', 'covariates',
-                                'read_counts', 'is_somatic'])
+                                'covariate_names', 'read_counts',
+                                'is_somatic'])
 
 def add_location_level_info(data, is_somatic):
     add_substitution_info(data, 'REF_BASES', 'ALT', 'REF')
@@ -97,69 +102,87 @@ def construct_location_level_data(data, generate_covariates, for_training=True,
     else:
         tau = None
     #Z = data.loc[:,covariate_names].astype(float).values
-    Z = generate_covariates(data, **kwargs)
+    Z, covariate_names = generate_covariates(data, **kwargs)
     X = np.zeros((data.shape[0], 96), dtype=int)
     sub_inds = data['subnum'].astype(int).values
     X[np.arange(X.shape[0]),sub_inds] = data['ALT_AD'].astype(int).values
     C = data['AD'].astype(int).values
 
-    return LocationLevelData(X, Z, C, tau)
+    return LocationLevelData(X, Z, covariate_names, C, tau)
 
 
 def save_location_level_snv_data(fname, lldata):
-    np.savez_compressed(fname, X=lldata.mutation_counts, Z=lldata.covariates,
-                        C=lldata.read_counts, tau=lldata.is_somatic)
+    np.savez_compressed(fname, mutation_counts=lldata.mutation_counts,
+                        covariates=lldata.covariates,
+                        covariate_names=lldata.covariate_names,
+                        read_counts=lldata.read_counts,
+                        is_somatic=lldata.is_somatic)
 
 
 def load_location_level_snv_data(fname):
     with np.load(fname) as data:
-        return LocationLevelData(data['X'], data['Z'], data['C'], data['tau'])
+        return LocationLevelData(data['mutation_counts'], data['covariates'],
+                                 data['covariate_names'],  data['read_counts'],
+                                 data['is_somatic'])
 
 
-def generate_location_level_snv_data(fname, is_somatic=None,
+def generate_location_level_snv_data(path, is_somatic=None,
                                      generate_covariates=None,
                                      for_training=True,
-                                     save=True, reload=True):
-    if os.path.isdir(fname):
-        ll_fname = os.path.join(fname, 'all-data.npz')
+                                     save=True, reload=True,
+                                     **kwargs):
+    if os.path.isdir(path):
+        ll_fname = os.path.join(path, 'all-data.npz')
     else:
-        ll_fname = os.path.splitext(fname)[0] + '-ll.npz'
-    if reload and os.path.isfile(ll_fname):
-        print('loading already generated data from', ll_fname)
-        return load_location_level_snv_data(ll_fname)
+        fdir, fname = os.path.split(path)
+        if isinstance(save, str):
+            save_dir = save
+            save = True
+            create_folder_if_not_exist(save_dir)
+        else:
+            save_dir = fdir
+        ll_fname = os.path.splitext(fname)[0] + '-locaton-level-data.npz'
+        ll_fpath = os.path.join(save_dir, ll_fname)
+    if reload and os.path.isfile(ll_fpath):
+        print('loading already generated data from', ll_fpath)
+        return load_location_level_snv_data(ll_fpath)
     else:
         if is_somatic is None or generate_covariates is None:
             raise ValueError('is_somatic and generate_covariates must be specified unless reloading data')
-        print('loading tsv file(s) from', fname)
-        if os.path.isdir(fname):
-            dfs = [pandas.read_csv(os.path.join(fname, f), sep='\t')
-                   for f in os.listdir(fname) if f.endswith('.tsv')]
+        print('loading tsv file(s) from', path)
+        if os.path.isdir(path):
+            dfs = [pandas.read_csv(os.path.join(path, f), sep='\t')
+                   for f in os.listdir(path) if f.endswith('.tsv')]
             data = pandas.concat(dfs, ignore_index=True)
         else:
-            data = pandas.read_csv(fname, sep='\t')
+            data = pandas.read_csv(path, sep='\t')
         print('processing data')
+        if data.shape[0] == 0:
+            return None
         add_location_level_info(data, is_somatic)
         lldata = construct_location_level_data(data, generate_covariates,
-                                               for_training)
+                                               for_training, **kwargs)
         if save:
-            print('saving generated data to', ll_fname)
-            save_location_level_snv_data(ll_fname, lldata)
+            print('saving generated data to', ll_fpath)
+            save_location_level_snv_data(ll_fpath, lldata)
         return lldata
 
 
 def merge_location_level_snv_data(*args):
-    Xs, Zs, Cs, taus = zip(*args)
+    Xs, Zs, names, Cs, taus = zip(*args)
     X = np.concatenate(Xs)
     Z = np.concatenate(Zs)
     C = np.concatenate(Cs)
+    for i in range(len(names)-1):
+        np.testing.assert_array_equal(names[i+1], names[0])
     if np.any([tau is None for tau in taus]):
         tau = None
     else:
         tau = np.concatenate(taus)
-    return LocationLevelData(X, Z, C, tau)
+    return LocationLevelData(X, Z, names[0], C, tau)
+
 
 ### Computing substitution counts ###
-
 
 def snv2substcounts(data, context_key='ref_context', alt_key='alt_allele',
                     alt_count_key='alt_count', ref_key='ref', id_key='sample_id'):

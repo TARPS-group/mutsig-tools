@@ -68,7 +68,8 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
 
 def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                                     loadings_analysis=True, top=2,
-                                    use_cosmic=True, save_path=None):
+                                    use_cosmic=True, save_path=None,
+                                    pages=False):
     if save_path is not None:
         sourcebase = os.path.splitext(os.path.split(msi.filename)[1])[0]
         save_template = os.path.join(save_path, sourcebase) + '-{}'
@@ -89,7 +90,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                                   subst_type=subst_type, n_cols=1, # = 2
                                   col_size=16, include_labels=False, # = 8
                                   title='Inferred Mutational Signatures',
-                                  save_path=mutsig_grid_file)
+                                  save_path=mutsig_grid_file, pages=pages)
     if loadings_analysis:
         plotting.plot_loadings_matrix(msi.loadings_samples, msi.sig_names,
                                       save_path=loadings_matrix_file)
@@ -104,7 +105,8 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         matches, errors = compare_signatures(msi.mutsigs_samples, msi.sig_names,
                                              sigs,  sig_names,
                                              top=top, subst_type=subst_type,
-                                             save_path_base=mutsig_comparison_base)
+                                             save_path_base=mutsig_comparison_base,
+                                             pages=pages)
         return sigs, sig_names, matches, errors
 
 
@@ -164,7 +166,7 @@ def match_signatures(sigs, pool, error_fun=None, top=1):
 
 def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
                        subst_type=None, error_fun=cosine_dissimilarity,
-                       plot=True, save_path_base=None):
+                       plot=True, save_path_base=None, pages=False):
     """Find best signatures matches from a pool of candidates"""
     if sigs.ndim == 3:
         mean_sigs = np.mean(sigs, axis=2)
@@ -178,11 +180,14 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         else:
             matches_file = None
             matches_grid_file = None
-        plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
-                                     pool, pool_names, subst_type, matches_file)
+            use_pdf = False
+        # plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
+        #                              pool, pool_names, subst_type, matches_file,
+        #                              pages)
         if sigs.ndim == 3:
             plotting.plot_mutsig_matches_scatter(matches, errors,
                                                  sigs, sig_names,
                                                  pool, pool_names,
-                                                 subst_type, matches_grid_file)
+                                                 subst_type, matches_grid_file,
+                                                 pages=pages)
     return matches, errors
