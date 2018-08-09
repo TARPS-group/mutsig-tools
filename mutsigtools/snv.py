@@ -31,12 +31,15 @@ def swap_maybe(s):
 def standardize_ref_context(s):
     """Standardize reference context so ref is either C or T"""
     if s[len(s)//2] in ['A', 'G']:
-        return translate(s, 'ATCG', 'TAGC')[::-1]
+        return swap_context_strand(s)
     else:
         return s
 
+def swap_context_strand(s):
+    return translate(s, 'ATCG', 'TAGC')[::-1]
 
-def add_substitution_info(data, context_key, alt_key, ref_key='ref', trinucleotide_key='trinucleotide'):
+def add_substitution_info(data, context_key, alt_key, ref_key='ref',
+                          trinucleotide_key='trinucleotide', reverse_key=None):
     """data is a pandas dataframe"""
     # extract trinucleotide contexts
     context = data[context_key]
@@ -77,8 +80,12 @@ def add_substitution_info(data, context_key, alt_key, ref_key='ref', trinucleoti
     data['subnum'] = substitutions.apply(
         lambda sub: substitution_types.index(sub))
     # add standardized ref context (so ref read is either C or T)
-    std_str = 'std_' if context_key.islower() else 'STD_'
-    data[std_str + context_key] = data[context_key].apply(standardize_ref_context)
+    if reverse_key is not None:
+        std_str = 'std_' if context_key.islower() else 'STD_'
+        data[std_str+context_key] = data.apply(
+            lambda row: swap_context_strand(row[context_key])
+                        if row[reverse_key] else row[context_key],
+            axis=1)
 
 
 ### Location-level SNV processing ###
@@ -89,7 +96,8 @@ LocationLevelData = namedtuple('LocationLevelData',
                                 'is_somatic'])
 
 def add_location_level_info(data, is_somatic):
-    add_substitution_info(data, 'REF_BASES', 'ALT', 'REF')
+    add_substitution_info(data, 'REF_BASES', 'ALT', 'REF',
+                          reverse_key='reverse')
     # compute total reads
     data['AD'] = data['ALT_AD'] + data['REF_AD']
     data['is_somatic'] = is_somatic

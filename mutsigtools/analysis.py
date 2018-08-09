@@ -83,9 +83,10 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         loadings_grid_file = None
         mutsig_comparison_base = None
     if mutsigs_analysis:
-        names = ['{} ($\mu =$ {:.2f})'.format(name, load)
-                 for name, load in zip(msi.sig_names,
-                                       msi.mean_expected_loadings)]
+        names = ['{} ($\mu =$ {:.2f}, $\\theta_{{max}} =$ {:.2f})'.format(name, mu, np.max(thetas))
+                 for name, mu, thetas in zip(msi.sig_names,
+                                               msi.mean_expected_loadings,
+                                               msi.mean_loadings)]
         plotting.plot_mutsig_grid(msi.mutsigs_samples, names,
                                   subst_type=subst_type, n_cols=1, # = 2
                                   col_size=16, include_labels=False, # = 8
