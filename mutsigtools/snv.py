@@ -263,6 +263,8 @@ def convert_snv2substcounts(fname, save=True, reload=True, **kwargs):
             data = pandas.concat(dfs, ignore_index=True)
         else:
             data = pandas.read_csv(fname, sep='\t')
+            if data.size == 0:
+                return {}
         Xs = snv2substcounts(data, **kwargs)
         if save:
             print('saving converted data to', subst_fname)

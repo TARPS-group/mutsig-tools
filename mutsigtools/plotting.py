@@ -385,7 +385,7 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
                        legend_args=None, get_color=None, **kwargs):
     # loadings_samples is n_signatures x n_samples x n_monte_carlo_samples
     n_samples = loadings_samples.shape[1]
-    n_cols = 3
+    n_cols = 2
     n_rows = int((n_samples + n_cols - 1) / n_cols)
     fig, axes = plt.subplots(n_rows, n_cols, sharey=True, sharex=True,
                              figsize=(col_size*n_cols, row_size*n_rows),
@@ -399,23 +399,23 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
         plot_loading(loadings_samples[:,i], sig_names, sample_names[i],
                      get_color, normalize, axes[rind, cind], name_dict,
                      **kwargs)
-        if i == 0 and legend_args is not None:
-            ax.legend(*legend_args)
+        if i == n_cols - 1 and legend_args is not None:
+            axes[rind, cind].legend(*legend_args)
     for col in range(cind+1, n_cols):
         axes[rind,col].set_axis_off()
     sns.despine()
     if title is not None:
         plt.suptitle(title)
         top = 1. - 1.75/(row_size*n_rows)
-        print(top)
+        #print(top)
         plt.subplots_adjust(top=max(.9, .97))
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show()
 
 
-def plot_loadings_matrix(loadings_samples, sig_names=None, save_path=None,
-                         title='Signature Loadings by Sample'):
+def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
+                         save_path=None, title='Signature Loadings by Sample'):
     # loadings_samples is n_signatures x n_samples [x n_monte_carlo_samples]
     if loadings_samples.ndim == 3:
         loadings = np.mean(loadings_samples, axis=-1)
@@ -425,9 +425,9 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, save_path=None,
     plt.figure(figsize=(.9*n_samples, 3 + .95*n_signatures))
     ax = plt.gca()
     normalized_loadings = loadings / np.sum(loadings, axis=0, keepdims=True)
-    df = pandas.DataFrame(normalized_loadings, sig_names)
+    df = pandas.DataFrame(normalized_loadings, sig_names, sample_names)
     cmap = sns.diverging_palette(220, 10, as_cmap=True)
-    sns.heatmap(df, cmap=cmap, center=0,
+    sns.heatmap(df, cmap=cmap, center=0, annot=True, fmt=".2f",
                 square=True, linewidths=.5, cbar_kws={"shrink": .5})
     plt.xlabel('Sample')
     if sig_names is None:

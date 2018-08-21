@@ -21,6 +21,7 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
                                                  'mean_mutsigs',
                                                  'filename',
                                                  'runtime',
+                                                 'parameters',
                                                  ])
 
 def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
@@ -38,6 +39,12 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
             runtime = sample_file['runtime'].value
         else:
             runtime = np.nan
+        parameters = {}
+        for param in ['a', 'a0', 'b0', 'alpha', 'eps',
+                      'zeta', 'rho', 'J0', 'J0_mean']:
+            if param in sample_file:
+                parameters[param] = sample_file[param].value
+
     if verbose:
         print(n_significant_components, 'significant components',
               'with expected loadings of',
@@ -60,7 +67,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
                            mean_expected_loadings[significant_components],
                            loadings_samples, mean_loadings,
                            mutsigs_samples, mean_mutsigs,
-                           filename, runtime)
+                           filename, runtime, parameters)
 
 
 ### Visualizations ###
@@ -102,7 +109,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         if use_cosmic and (subst_type is None or subst_type == 'SBS'):
             sigs, sig_names = mutsig.cosmic_signatures()
         else:
-            sigs, sig_names = mutsig.alexandrov2018_signatures(subst_type)
+            sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
         matches, errors = compare_signatures(msi.mutsigs_samples, msi.sig_names,
                                              sigs,  sig_names,
                                              top=top, subst_type=subst_type,

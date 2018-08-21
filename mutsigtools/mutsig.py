@@ -1,10 +1,57 @@
 # Author: Jonathan Huggins <jhuggins@mit.edu>
 # General-purpose functions related to mutational signatures
 
+from scipy import stats
 import numpy as np
 import pandas
 
 from .util import data_file_path
+
+### Models ###
+
+class MutSigModel(object):
+    def __init__(self, counts, a, a0, b0, alpha, rho):
+        self.counts = counts
+        self.a = a
+        self.a0 = a0
+        self.b0 = b0
+        self.alpha = alpha * np.ones(counts.shape[0])
+        self.rho = rho[np.newaxis,:]
+
+    def log_likelihood(self, theta, r, mu):
+        K, I = r.shape
+        # p(mu)
+        ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
+        # p(r)
+        ll += np.sum(stats.dirichlet.logpdf(r.T, self.alpha))
+        # p(theta | mu)
+        ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
+        # p(X | theta, r)
+        rates = self.rho * r.T.dot(theta)
+        ll += np.sum(stats.poisson.logpmf(self.counts, rates))
+        return ll
+
+    # def log_likelihood(self, theta, r, mu):
+    #     K, I, n_samples = r.shape
+    #     # p(mu)
+    #     ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0), axis=(0,1))
+    #     # p(r)
+    #     rT = np.moveaxis(r, 1, 0)
+    #     r_flat = np.reshape(rT, (I, -1))
+    #     r_lls = stats.dirichlet.logpdf(r_flat, self.alpha)
+    #     ll += np.sum(np.reshape(r_lls, (K, n_samples)), axis=0)
+    #     # p(theta | mu)
+    #     ll += np.sum(stats.gamma.logpdf(theta, self.a,
+    #                                     scale=np.moveaxis(mu, 1, 0)),
+    #                  axis=(0,1))
+    #     # p(X | theta, r)
+    #     #rates = self.rho * r.T.dot(theta)
+    #     rates = self.rho * np.einsum('ijk,ilk->jlk', r, theta)
+    #     print(rates.shape)
+    #     ll += np.sum(-rates + self.counts*np.log(rates), axis=(0,1))
+    #     return ll
+
+
 
 ### Substitution types ###
 
@@ -49,8 +96,8 @@ def load_signatures(fname, n_substitutions=96):
     return r, sig_names
 
 
-def alexandrov2018_signatures(subst_type=None):
-    if subst_type is None or subst_type == 'SBS':
+def pcawg2018_signatures(subst_type=None):
+    if subst_type in [None, 'SBS', 'SBS-validated']:
         filename = 'sigProfiler_SBS_signatures_2018_03_28.csv'
         n_skip_cols = 2
     elif subst_type == 'DBS':
@@ -65,7 +112,10 @@ def alexandrov2018_signatures(subst_type=None):
     r = sigs.iloc[:,n_skip_cols:].values.T
     r /= np.sum(r, axis=1, keepdims=True)
     sig_names = sigs.columns.values[n_skip_cols:]
-    return r, sig_names
+    if subst_type == 'SBS-validated':
+        return r[:49], sig_names[:49]
+    else:
+        return r, sig_names
 
 
 def cosmic_signatures(version='2015'):
