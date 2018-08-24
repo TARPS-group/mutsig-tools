@@ -16,19 +16,19 @@ class MutSigModel(object):
         self.a0 = a0
         self.b0 = b0
         self.alpha = alpha * np.ones(counts.shape[0])
-        self.rho = rho[np.newaxis,:]
+        self.rho = rho.T
 
     def log_likelihood(self, theta, r, mu):
-        K, I = r.shape
+        #K, I = r.shape
         # p(mu)
-        ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
+        #ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
         # p(r)
-        ll += np.sum(stats.dirichlet.logpdf(r.T, self.alpha))
+        #ll += np.sum(stats.dirichlet.logpdf(r.T, self.alpha))
         # p(theta | mu)
-        ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
+        #ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
         # p(X | theta, r)
         rates = self.rho * r.T.dot(theta)
-        ll += np.sum(stats.poisson.logpmf(self.counts, rates))
+        ll = np.nansum(stats.poisson.logpmf(self.counts, rates))
         return ll
 
     # def log_likelihood(self, theta, r, mu):

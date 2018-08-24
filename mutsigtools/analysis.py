@@ -48,7 +48,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
     if verbose:
         print(n_significant_components, 'significant components',
               'with expected loadings of',
-              ', '.join(['{:.2f}'.format(x) for x in
+              ', '.join(['{:.3f}'.format(x) for x in
                          mean_expected_loadings[significant_components]]))
         if np.isnan(runtime):
             runtime_str = 'not recorded'
