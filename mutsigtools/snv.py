@@ -253,7 +253,11 @@ def load_substcounts_data(fname):
 
 
 def convert_snv2substcounts(fname, save=True, reload=True, **kwargs):
-    subst_fname = os.path.splitext(fname)[0] + '-substcounts.txt'
+    if isinstance(save, str):
+        subst_fname = save
+        save = True
+    else:
+        subst_fname = os.path.splitext(fname)[0] + '-substcounts.txt'
     if reload and os.path.isfile(subst_fname):
         print('loading already converted data from', subst_fname)
         return load_substcounts_data(subst_fname)

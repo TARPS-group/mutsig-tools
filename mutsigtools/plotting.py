@@ -152,7 +152,7 @@ def _plot_mutsig_grid(sig_samples, sig_names, subst_type, save_path,
     sns.despine()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show()
+    plt.show(block=False)
 
 
 def _plot_mutsig_grid_pages(sig_samples, sig_names, subst_type, save_path,
@@ -181,7 +181,7 @@ def _plot_mutsig_grid_pages(sig_samples, sig_names, subst_type, save_path,
                     ax.set_axis_off()
             sns.despine()
             pdf.savefig(box_inches='tight')
-            plt.show()
+            plt.show(block=False)
             plt.close()
 
 
@@ -211,7 +211,7 @@ def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
                              sharey=False, sharex=True)
     for cind, sigs_list in enumerate(sigs_lists):
         for rind, sig in enumerate(sigs_list):
-            plot_mutsig(sig, subst_type=subst_type, ax=axes[rind, cind],
+            sig, subst_type=subst_type, ax=axes[rind, cind],
                         include_labels=include_labels)
             axes[rind, cind].set_title(names_lists[cind][rind])
     sns.despine()
@@ -220,7 +220,7 @@ def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
         plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show()
+    plt.show(block=False)
 
 
 def _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
@@ -238,12 +238,12 @@ def _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
             for cind, sigs_list in enumerate(sigs_lists):
                 sig = sigs_list[rind]
                 ax = axes[0, cind]
-                plot_mutsig(sig, subst_type=subst_type, ax=ax,
+                sig, subst_type=subst_type, ax=ax,
                             include_labels=include_labels)
                 ax.set_title(names_lists[cind][rind])
             sns.despine()
             pdf.savefig(box_inches='tight')
-            plt.show()
+            plt.show(block=False)
             plt.close()
 
 
@@ -317,7 +317,7 @@ def _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
     sns.despine()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show()
+    plt.show(block=False)
 
 
 def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
@@ -354,7 +354,7 @@ def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
                     ax.legend(legend_items, names, bbox_to_anchor=(1.05, 1),
                               loc=2, borderaxespad=0.)
             pdf.savefig(box_inches='tight')
-            plt.show()
+            plt.show(block=False)
             plt.close()
 
 
@@ -411,7 +411,7 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
         plt.subplots_adjust(top=max(.9, .97))
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show()
+    plt.show(block=False)
 
 
 def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
@@ -424,10 +424,12 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
     n_signatures, n_samples = loadings.shape
     plt.figure(figsize=(.9*n_samples, 3 + .95*n_signatures))
     ax = plt.gca()
-    normalized_loadings = loadings / np.sum(loadings, axis=0, keepdims=True)
+    normalized_loadings = np.array(100 * loadings / np.sum(loadings, axis=0,
+                                                           keepdims=True),
+                                   dtype=int)
     df = pandas.DataFrame(normalized_loadings, sig_names, sample_names)
     cmap = sns.diverging_palette(220, 10, as_cmap=True)
-    sns.heatmap(df, cmap=cmap, center=0, annot=True, fmt=".2f",
+    sns.heatmap(df, cmap=cmap, center=0, annot=True, fmt="d",
                 square=True, linewidths=.5, cbar_kws={"shrink": .5})
     plt.xlabel('Sample')
     if sig_names is None:
@@ -436,7 +438,7 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
         plt.title(title)
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show()
+    plt.show(block=False)
 
 
 ### Visualizing MC Samples ###

@@ -120,8 +120,12 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
 
 _R_HAT_CUTOFF = 1.1
 
-def check_mugsig_inference_quality(msi, thin=1, **kwargs):
-    check_sample_quality(np.swapaxes(msi.expected_loadings_samples, 1, 2),
+
+def check_mugsig_inference_quality(*msis, thin=1, **kwargs):
+    expected_loadings_samples = np.concatenate(
+        [np.swapaxes(msi.expected_loadings_samples, 1, 2) for msi in msis],
+        axis=0)
+    check_sample_quality(expected_loadings_samples,
                          'the expected loadings (mu)',
                          thin, **kwargs)
     for i, loading_samples in enumerate(msi.loadings_samples):

@@ -1,4 +1,4 @@
-# Author: Jonathan Huggins <jhuggins@mit.edu>
+    # Author: Jonathan Huggins <jhuggins@mit.edu>
 # General-purpose functions related to mutational signatures
 
 from scipy import stats
