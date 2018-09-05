@@ -16,40 +16,39 @@ class MutSigModel(object):
         self.a0 = a0
         self.b0 = b0
         self.alpha = alpha * np.ones(counts.shape[0])
-        self.rho = rho[np.newaxis,:]
+        self.rho = rho.T
 
     def log_likelihood(self, theta, r, mu):
-        K, I = r.shape
+        #K, I = r.shape
         # p(mu)
-        ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
+        #ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
         # p(r)
-        ll += np.sum(stats.dirichlet.logpdf(r.T, self.alpha))
+        #ll += np.sum(stats.dirichlet.logpdf(r.T, self.alpha))
         # p(theta | mu)
-        ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
+        #ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
         # p(X | theta, r)
         rates = self.rho * r.T.dot(theta)
-        ll += np.sum(stats.poisson.logpmf(self.counts, rates))
+        ll = np.nansum(stats.poisson.logpmf(self.counts, rates))
         return ll
 
-    # def log_likelihood(self, theta, r, mu):
-    #     K, I, n_samples = r.shape
-    #     # p(mu)
-    #     ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0), axis=(0,1))
-    #     # p(r)
-    #     rT = np.moveaxis(r, 1, 0)
-    #     r_flat = np.reshape(rT, (I, -1))
-    #     r_lls = stats.dirichlet.logpdf(r_flat, self.alpha)
-    #     ll += np.sum(np.reshape(r_lls, (K, n_samples)), axis=0)
-    #     # p(theta | mu)
-    #     ll += np.sum(stats.gamma.logpdf(theta, self.a,
-    #                                     scale=np.moveaxis(mu, 1, 0)),
-    #                  axis=(0,1))
-    #     # p(X | theta, r)
-    #     #rates = self.rho * r.T.dot(theta)
-    #     rates = self.rho * np.einsum('ijk,ilk->jlk', r, theta)
-    #     print(rates.shape)
-    #     ll += np.sum(-rates + self.counts*np.log(rates), axis=(0,1))
-    #     return ll
+    def joint_log_likelihood(self, theta, r, mu):
+         K, I, n_samples = r.shape
+         # p(mu)
+         ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0), axis=(0,1))
+         # p(r)
+         rT = np.moveaxis(r, 1, 0)
+         r_flat = np.reshape(rT, (I, -1))
+         r_lls = stats.dirichlet.logpdf(r_flat, self.alpha)
+         ll += np.sum(np.reshape(r_lls, (K, n_samples)), axis=0)
+         # p(theta | mu)
+         ll += np.sum(stats.gamma.logpdf(theta, self.a,
+                                         scale=np.moveaxis(mu, 1, 0)),
+                      axis=(0,1))
+         # p(X | theta, r)
+         #rates = self.rho * r.T.dot(theta)
+         rates = self.rho[:,:,np.newaxis] * np.einsum('ijk,ilk->jlk', r, theta)
+         ll += np.nansum(-rates + self.counts[:,:,np.newaxis]*np.log(rates), axis=(0,1))
+         return ll
 
 
 

@@ -25,15 +25,15 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
                                                  ])
 
 def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
-                       verbose=True):
+                       verbose=True, sample_start=0):
     with h5py.File(filename, 'r') as sample_file:
-        expected_loadings_samples = sample_file['mus'].value
+        expected_loadings_samples = sample_file['mus'].value[:,:,sample_start:]
         mean_expected_loadings = np.mean(expected_loadings_samples,
                                          axis=-1).squeeze()
         significant_components = mean_expected_loadings > cutoff
         n_significant_components = np.sum(significant_components)
-        mutsigs_samples = sample_file['signatures'].value[significant_components]
-        loadings_samples = sample_file['loadings'].value[significant_components]
+        mutsigs_samples = sample_file['signatures'].value[significant_components,:,sample_start:]
+        loadings_samples = sample_file['loadings'].value[significant_components,:,sample_start:]
         # loading_samples_all = sample_file['loadings'].value
         if 'runtime' in sample_file:
             runtime = sample_file['runtime'].value
@@ -48,7 +48,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
     if verbose:
         print(n_significant_components, 'significant components',
               'with expected loadings of',
-              ', '.join(['{:.2f}'.format(x) for x in
+              ', '.join(['{:.3f}'.format(x) for x in
                          mean_expected_loadings[significant_components]]))
         if np.isnan(runtime):
             runtime_str = 'not recorded'
@@ -120,22 +120,37 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
 
 _R_HAT_CUTOFF = 1.1
 
+<<<<<<< HEAD
 
 def check_mugsig_inference_quality(*msis, thin=1, **kwargs):
     expected_loadings_samples = np.concatenate(
         [np.swapaxes(msi.expected_loadings_samples, 1, 2) for msi in msis],
+=======
+def check_mugsig_inference_quality(msis, orderings=None, thin=1, **kwargs):
+    if orderings is None and isinstance(msis, tuple):
+        orderings = [list(range(msis.loadings_samples.shape[0]))]
+        msis  = [msis]
+    expected_loadings_samples = np.concatenate(
+        [np.swapaxes(msi.expected_loadings_samples[:,ordering], 1, 2) for msi, ordering in zip(msis, orderings)],
+>>>>>>> 755aad2c3fa9896993a8672537803400bc07f34f
         axis=0)
     check_sample_quality(expected_loadings_samples,
                          'the expected loadings (mu)',
                          thin, **kwargs)
-    for i, loading_samples in enumerate(msi.loadings_samples):
-        check_sample_quality(loading_samples.T[np.newaxis,:,:],
+#    check_sample_quality(np.swapaxes(msi.expected_loadings_samples, 1, 2),
+#                         'the expected loadings (mu)',
+#                         thin, **kwargs)
+    for i in range(msis[0].loadings_samples.shape[0]):
+        loadings_samples = np.concatenate(
+            [msi.loadings_samples[i,ordering].T[np.newaxis,:,:] for msi, ordering in zip(msis, orderings)],
+            axis=0)
+        check_sample_quality(loadings_samples,   #loading_samples.T[np.newaxis,:,:],
                              'the loadings (theta_{})'.format(i+1),
                              thin, **kwargs)
-    for i, mutsig_samples in enumerate(msi.mutsigs_samples):
-        check_sample_quality(mutsig_samples.T[np.newaxis,:,:],
-                             'the mutational signatures (r_{})'.format(i+1),
-                             thin, **kwargs)
+#    for i, mutsig_samples in enumerate(msi.mutsigs_samples):
+#        check_sample_quality(mutsig_samples.T[np.newaxis,:,:],
+#                             'the mutational signatures (r_{})'.format(i+1),
+#                             thin, **kwargs)
 
 
 def check_sample_quality(samples, name=None, thin=1, **kwargs):
