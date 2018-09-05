@@ -120,19 +120,12 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
 
 _R_HAT_CUTOFF = 1.1
 
-<<<<<<< HEAD
-
-def check_mugsig_inference_quality(*msis, thin=1, **kwargs):
-    expected_loadings_samples = np.concatenate(
-        [np.swapaxes(msi.expected_loadings_samples, 1, 2) for msi in msis],
-=======
 def check_mugsig_inference_quality(msis, orderings=None, thin=1, **kwargs):
     if orderings is None and isinstance(msis, tuple):
         orderings = [list(range(msis.loadings_samples.shape[0]))]
         msis  = [msis]
     expected_loadings_samples = np.concatenate(
         [np.swapaxes(msi.expected_loadings_samples[:,ordering], 1, 2) for msi, ordering in zip(msis, orderings)],
->>>>>>> 755aad2c3fa9896993a8672537803400bc07f34f
         axis=0)
     check_sample_quality(expected_loadings_samples,
                          'the expected loadings (mu)',
