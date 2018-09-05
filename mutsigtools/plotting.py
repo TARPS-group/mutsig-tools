@@ -211,7 +211,7 @@ def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
                              sharey=False, sharex=True)
     for cind, sigs_list in enumerate(sigs_lists):
         for rind, sig in enumerate(sigs_list):
-            sig, subst_type=subst_type, ax=axes[rind, cind],
+            plot_mutsig(sig, subst_type=subst_type, ax=axes[rind, cind],
                         include_labels=include_labels)
             axes[rind, cind].set_title(names_lists[cind][rind])
     sns.despine()
