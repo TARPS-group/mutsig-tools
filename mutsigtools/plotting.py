@@ -238,7 +238,7 @@ def _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
             for cind, sigs_list in enumerate(sigs_lists):
                 sig = sigs_list[rind]
                 ax = axes[0, cind]
-                sig, subst_type=subst_type, ax=ax,
+                plot_mutsig(sig, subst_type=subst_type, ax=ax,
                             include_labels=include_labels)
                 ax.set_title(names_lists[cind][rind])
             sns.despine()
