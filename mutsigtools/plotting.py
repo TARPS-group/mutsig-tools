@@ -510,8 +510,8 @@ def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
         # sns.kdeplot(pcs[:,0], pcs[:,1], shade=True,
         #             shade_lowest=False, color=res.get_facecolor()[0])
     else:
-        ax.plot(pcs[:,0], pcs[:,1], **defaults,
-                label=mutsig_group_name, alpha=alpha)
+        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=alpha,
+                **defaults)
     if mutsig_names is not None:
         for i in range(n_samples):
             ax.annotate(mutsig_names[i], (pcs[i,0], pcs[i,1]))
