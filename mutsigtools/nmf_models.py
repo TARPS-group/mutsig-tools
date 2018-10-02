@@ -1,0 +1,313 @@
+from collections import OrderedDict
+import pystan
+import h5py
+import numpy as np
+import pandas
+
+from . import util
+
+
+loadings_only_model_code = """
+data {
+    int<lower=1> I;  // number of substitution types
+    int<lower=1> K;  // number of signatures
+    int<lower=0> X[I];  // substitution counts for the sample
+    matrix<lower=0>[K, I] r;  // mutational signatures
+    real<lower=0> a;  // theta prior hyperparameter
+    real<lower=0> mu[K];  // prior expected loadings for each process
+}
+
+transformed data {
+    vector<lower=0>[K] b;
+    for (k in 1:K)
+        b[k] = a / mu[k];
+}
+
+parameters {
+    row_vector<lower=0>[K] theta;
+}
+
+model {
+    theta ~ gamma(a, b);
+    X ~ poisson(theta * r);
+}
+
+generated quantities {
+    row_vector<lower=0>[K] theta_norm = 100 * theta / sum(theta);
+}
+"""
+
+def compile_loadings_model():
+    return pystan.StanModel(model_code=loadings_only_model_code,
+                            model_name='infer_loadings')
+
+
+def infer_loadings(model, sigs, sig_names, Xs, a=.1, rho=None, iters=3000,
+                   chains=4, fits=OrderedDict(), normalize=True, seed=1):
+    print('inferring loadings for {} samples'.format(len(Xs)))
+    K, I = sigs.shape
+    if rho is None:
+        rho = np.ones(K)
+    rho /= np.sum(rho)
+
+    for s_ind, (sid, X) in enumerate(Xs.items()):
+        if sid not in fits:
+            mu = np.sum(X) * rho
+            print(s_ind+1, 'Sample', sid)
+            data = dict(I=I, K=K, X=X, r=sigs, a=a, mu=mu)
+            stan_seed = (hash(sid) + seed) % np.iinfo(np.int32).max
+            np.random.seed(stan_seed//2)
+            init_fun = lambda chain_id: dict(
+                theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
+            ctrl_dict = dict(max_treedepth=15, adapt_delta=.95)
+            fits[sid] = model.sampling(data=data, seed=stan_seed, chains=chains,
+                                       iter=iters, init=init_fun,
+                                       control=ctrl_dict)
+
+    # construct dataframe with results
+    loadings = pandas.DataFrame({ 'Signature' : sig_names })
+    for sid, fit in fits.items():
+        if normalize:
+            loadings[sid] = np.mean(fit['theta_norm'], 0)
+        else:
+            loadings[sid] = np.mean(fit['theta'], 0)
+        #loadings[sid + '-std'] = np.std(fit['theta_norm'], 0)
+
+    return fits, loadings
+
+
+
+
+normalized_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    int<lower=0> rho[J];
+    real<lower=0> J0;
+    real<lower=0> a;
+    real<lower=0> alpha;
+    real<lower=0> eps;
+}
+
+transformed data {
+    real<lower=0> a0 = J0 * a + 1;
+    real<lower=0> b0 = eps * (a0 - 1);
+    vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+}
+
+parameters {
+    matrix<lower=0>[J, K] theta;
+    simplex[I] r[K];
+    vector<lower=0>[K] mu;
+}
+
+model {
+    real b;
+    real mutation_rate;
+
+    for (k in 1:K) {
+        mu[k] ~ inv_gamma(a0, b0);
+        r[k] ~ dirichlet(alpha_array);
+        b = a / mu[k];
+        for (j in 1:J)
+            theta[j, k] ~ gamma(a, b);
+    }
+
+    for (i in 1:I)
+        for (j in 1:J) {
+            mutation_rate = 0;
+            for (k in 1:K)
+                mutation_rate += r[k,i]*theta[j,k];
+            X[i, j] ~ poisson(rho[j] * mutation_rate);
+        }
+}
+"""
+
+unnormalized_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    row_vector<lower=0>[J] rho;
+    real<lower=0> J0;
+    real<lower=0> a;
+    real<lower=0> alpha;
+    real<lower=0> eps;
+}
+
+transformed data {
+    real<lower=0> a0 = J0 * a + 1;
+    real<lower=0> b0 = eps * (a0 - 1);
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    matrix<lower=0>[K, I] r;
+    vector<lower=0>[K] mu;
+}
+
+model {
+    matrix[I, J] mutation_rates;
+
+    mu ~ inv_gamma(a0, b0);
+    for (k in 1:K) {
+        theta[k] ~ gamma(a, a / mu[k]);
+        r[k] ~ gamma(alpha, alpha / mu[k]);
+    }
+    mutation_rates = r' * theta;
+
+    for (i in 1:I)
+        X[i] ~ poisson(rho .* mutation_rates[i]);
+}
+"""
+
+unnormalized_model_infer_a_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    row_vector<lower=0>[J] rho;
+    real<lower=0> J0;
+    real<lower=0> alpha;
+    real<lower=0> eps;
+}
+
+transformed data {
+    real<lower=0> a0_a = 4;
+    real<lower=0> b0_a = 3;
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    matrix<lower=0>[K, I] r;
+    vector<lower=0>[K] mu;
+    real<lower=0> a;
+}
+
+transformed parameters {
+    real<lower=0> a0 = J0 * a + 1;
+    real<lower=0> b0 = eps * (a0 - 1);
+}
+
+model {
+    matrix[I, J] mutation_rates;
+
+    a ~ inv_gamma(a0_a, b0_a);
+    mu ~ inv_gamma(a0, b0);
+    for (k in 1:K) {
+        theta[k] ~ gamma(a, a / mu[k]);
+        r[k] ~ gamma(alpha, alpha / mu[k]);
+    }
+    mutation_rates = r' * theta;
+
+    for (i in 1:I)
+        X[i] ~ poisson(rho .* mutation_rates[i]);
+}
+"""
+
+
+unnormalized_horseshoe_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    int<lower=0> rho[J];
+    real<lower=0> tau0;
+    real<lower=0> a;
+    real<lower=0> alpha;
+}
+
+
+parameters {
+    matrix<lower=0>[J, K] theta;
+    matrix<lower=0>[K, I] r;
+    vector<lower=0>[K] mu;
+}
+
+model {
+    real b;
+    real beta;
+    matrix[J, I] mutation_rates;
+
+    for (k in 1:K) {
+        mu[k] ~ inv_gamma(a0, b0);
+        b = a / mu[k];
+        beta = alpha / mu[k];
+        for (i in 1:I)
+            r[k, i] ~ gamma(alpha, beta);
+        for (j in 1:J)
+            theta[j, k] ~ gamma(a, b);
+    }
+
+    mutation_rates = theta * r;
+    for (i in 1:I)
+        for (j in 1:J)
+            X[i, j] ~ poisson(rho[j] * mutation_rates[j, i]);
+}
+"""
+
+
+def compile_model(model_name):
+    if model_name == 'unnormalized':
+        return pystan.StanModel(model_code=unnormalized_model_code,
+                                model_name='unnormalized_NMF')
+    elif model_name == 'unnormalized_infer_a':
+        return pystan.StanModel(model_code=unnormalized_model_infer_a_code,
+                                model_name='unnormalized_infer_a_NMF')
+    elif model_name == 'normalized':
+        return pystan.StanModel(model_code=normalized_model_code,
+                                model_name='normalized_NMF')
+    else:
+        raise ValueError('invalid model_or_type "{}"'.format(model_name))
+
+
+def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
+              no_rho=False, seed=1, chains=1, iters=1000, alg='MCMC', **kwargs):
+    if alg not in ['MCMC', 'VB']:
+        raise ValueError('invalid algorithm "{}"'.format(alg))
+    I, J = counts.shape
+    print('fitting {} signatures from {} samples and {} mutation types'.format(K, J, I))
+    J0 = J0 or J
+    rho = np.ones(J) if no_rho else .01 * np.sum(counts, axis=0)
+    print('seed =', seed)
+    data = {'I' : I, 'J' : J, 'K' : K, 'X' : counts, 'rho' : rho,
+            'J0' : J0, 'a' : a, 'alpha' : alpha, 'eps' : eps }
+    if isinstance(model_or_type, str):
+        model = compile_model(model_or_type)
+    else:
+        model = model_or_type
+    with util.Timer('inference') as timer:
+        if alg == 'MCMC':
+            fit = model.sampling(data=data, seed=seed, chains=chains,
+                                 iter=iters, **kwargs)
+        else:
+            fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
+    return fit, data, timer.interval
+
+
+def save_fit_results(fit, data, runtime, save_path):
+    with h5py.File(save_path, 'w') as f:
+        r = fit['r']
+        normalizations = np.sum(r, axis=2)
+        f['signatures'] = np.moveaxis(
+            r/normalizations[:,:,np.newaxis], 0, 2)
+        f['loadings'] = np.moveaxis(
+            fit['theta']*normalizations[:,:,np.newaxis], 0, 2)
+        f['mus'] = np.moveaxis(
+            fit['mu'][:,np.newaxis,:]*normalizations[:,np.newaxis,:], 0, 2)
+        f['runtime'] = runtime
+        f['a'] = data['a']
+        f['alpha'] = data['alpha']
+        f['eps'] = data['eps']
+        f['rho'] = data['rho']
+        f['J0'] = data['J0']
+
+
+def fit_model_and_save_results(model_or_type, counts, K, save_path, **kwargs):
+    results = fit_model(model_or_type, counts, K, **kwargs)
+    save_fit(*results, save_path)
