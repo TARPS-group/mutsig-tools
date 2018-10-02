@@ -503,8 +503,8 @@ def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
     defaults = dict(linestyle='', marker='o', markersize=4, color=color)
     defaults.update(kwargs)
     if n_samples > 1000:
-        ax.plot(pcs[:,0], pcs[:,1], **defaults,
-                alpha=.05, label=mutsig_group_name)
+        ax.plot(pcs[:,0], pcs[:,1], alpha=.05, label=mutsig_group_name,
+                **defaults)
         #ax.scatter(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=.05)
         # res = ax.scatter(np.mean(pcs[:,0]), np.mean(pcs[:,1]))
         # sns.kdeplot(pcs[:,0], pcs[:,1], shade=True,
