@@ -477,7 +477,7 @@ def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None,
     palette = sns.color_palette(n_colors=len(args))
 
     for i, arg in enumerate(args):
-        _plot_mutsigs_pca_single(*arg, transform, palette[i])
+        _plot_mutsigs_pca_single(*(arg + [transform, palette[i]]))
 
     leg = plt.legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
     for lh in leg.legendHandles:
