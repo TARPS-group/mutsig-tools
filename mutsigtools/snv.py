@@ -47,7 +47,8 @@ def add_substitution_info(data, context_key, alt_key, ref_key='ref',
     context_length = context_lens[0]
     assert (context_lens == context_length).all()
     if context_length % 2 == 1:
-        print('  context length is odd ({})'.format(context_length))
+        pass
+        #print('  context length is odd ({})'.format(context_length))
     else:
         print('  context length is even ({}); '.format(context_length)
               + 'removing first base in context')

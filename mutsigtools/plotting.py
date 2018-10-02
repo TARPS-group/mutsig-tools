@@ -4,6 +4,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 import numpy as np
 import pandas
+from sklearn.decomposition import PCA, KernelPCA
+from sklearn.metrics.pairwise import chi2_kernel
 
 import seaborn as sns
 
@@ -138,6 +140,7 @@ def _plot_mutsig_grid(sig_samples, sig_names, subst_type, save_path,
     for i in range(n_sigs):
         rind = int(i / n_cols)
         cind = int(i % n_cols)
+        # axes[rind, cind].set_ylim([0, np.max(sig_samples)])
         plot_mutsig(sig_samples[i], subst_type=subst_type, ax=axes[rind, cind],
                     include_labels=include_labels)
         if sig_names is None:
@@ -287,7 +290,7 @@ def _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
     inds = np.cumsum([0] + counts)
     row_size = 5.25
     col_size = 6
-    fig, axes = plt.subplots(num_sigs, top,
+    fig, axes = plt.subplots(num_sigs, top, squeeze=False,
                              figsize=(col_size*top, row_size*num_sigs))
     for i, sig in enumerate(sigs):
         mean_sig = np.mean(sig, axis=-1)
@@ -399,7 +402,7 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
         plot_loading(loadings_samples[:,i], sig_names, sample_names[i],
                      get_color, normalize, axes[rind, cind], name_dict,
                      **kwargs)
-        if i == n_cols - 1 and legend_args is not None:
+        if legend_args is not None: # and i == n_cols - 1
             axes[rind, cind].legend(*legend_args)
     for col in range(cind+1, n_cols):
         axes[rind,col].set_axis_off()
@@ -439,6 +442,79 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)
+
+
+### Visualize mutational signatures ###
+
+def _normalize_for_pca(mutsigs):
+    return mutsigs
+    #return mutsigs / np.sum(mutsigs, axis=1, keepdims=True)
+
+
+def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None,
+                     save_path=None):
+    """Plot mutational signatures or similar data using PCA
+
+    args: a sequence of mutational signature-like data arrays of size
+          n_samples x n_signatures [x n_monte_carlo_samples]
+
+    transform: function that will perform PCA on data
+
+    pcs_from: matrix of data from which to infer PCs from. Be default the first
+              argument is used
+    """
+    if transform is not None and pcs is not None:
+        raise ValueError('only one of "transform" and "pcs_from" and be given')
+    if transform is None:
+        if pcs_from is None:
+            pcs_from = args[0][0]
+        if kernel is None:
+            pca = PCA(n_components=2, whiten=False)
+        else:
+            pca = KernelPCA(n_components=2, kernel=kernel, gamma=1.)
+        pca.fit(_normalize_for_pca(pcs_from))
+        transform = pca.transform
+    palette = sns.color_palette(n_colors=len(args))
+
+    for i, arg in enumerate(args):
+        _plot_mutsigs_pca_single(*arg, transform, palette[i])
+
+    leg = plt.legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
+    for lh in leg.legendHandles:
+        if isinstance(lh, matplotlib.lines.Line2D):
+            lh._legmarker.set_alpha(1)
+    plt.xlabel('PC 1')
+    plt.ylabel('PC 2')
+    sns.despine()
+    if save_path is not None:
+        plt.savefig(save_path, bbox_inches='tight')
+    plt.show(block=False)
+
+
+def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
+                             transform, color):
+    pcs = transform(_normalize_for_pca(mutsigs))
+    n_samples = pcs.shape[0]
+    ax = plt.gca()
+    # adjust alpha based on number of points
+    #alpha = min(1, np.sqrt(20)/np.sqrt(n_samples))
+    alpha = 1
+    # useful: https://python-graph-gallery.com/134-how-to-avoid-overplotting-with-python/
+    defaults = dict(linestyle='', marker='o', markersize=4, color=color)
+    defaults.update(kwargs)
+    if n_samples > 1000:
+        ax.plot(pcs[:,0], pcs[:,1], **defaults,
+                alpha=.05, label=mutsig_group_name)
+        #ax.scatter(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=.05)
+        # res = ax.scatter(np.mean(pcs[:,0]), np.mean(pcs[:,1]))
+        # sns.kdeplot(pcs[:,0], pcs[:,1], shade=True,
+        #             shade_lowest=False, color=res.get_facecolor()[0])
+    else:
+        ax.plot(pcs[:,0], pcs[:,1], **defaults,
+                label=mutsig_group_name, alpha=alpha)
+    if mutsig_names is not None:
+        for i in range(n_samples):
+            ax.annotate(mutsig_names[i], (pcs[i,0], pcs[i,1]))
 
 
 ### Visualizing MC Samples ###

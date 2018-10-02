@@ -109,6 +109,7 @@ def pcawg2018_signatures(subst_type=None):
         raise ValueError('invalid substitution type "{}"'.format(subst_type))
     sigs = pandas.read_csv(data_file_path(filename))
     r = sigs.iloc[:,n_skip_cols:].values.T
+    r[r < 0] = 0
     r /= np.sum(r, axis=1, keepdims=True)
     sig_names = sigs.columns.values[n_skip_cols:]
     if subst_type == 'SBS-validated':
@@ -138,5 +139,6 @@ def cosmic_signatures(version='2015'):
         r, sig_names = snv.load_signatures('../alexandrov2013_signatures.tsv')
     else:
         raise ValueError('invalid COSMIC signature version')
+    r[r < 0] = 0
     np.testing.assert_allclose(np.sum(r, 1), 1.)
     return r, sig_names
