@@ -9,6 +9,7 @@ import numpy as np
 import h5py
 
 from . import plotting, mutsig, inference, util
+import matplotlib.pyplot as plt
 
 ### Loading Data for Analysis ###
 
@@ -27,13 +28,23 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
 def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
                        verbose=True, sample_start=0):
     with h5py.File(filename, 'r') as sample_file:
-        expected_loadings_samples = sample_file['mus'].value[:,:,sample_start:]
+        is_mcmc = 'mus' in sample_file
+        if is_mcmc:
+            expected_loadings_samples = sample_file['mus'].value[:,:,sample_start:]
+        else:
+            print(sample_file['value'].shape)
+            expected_loadings_samples = sample_file['value'].value[np.newaxis,:,np.newaxis]
         mean_expected_loadings = np.mean(expected_loadings_samples,
                                          axis=-1).squeeze()
         significant_components = mean_expected_loadings > cutoff
         n_significant_components = np.sum(significant_components)
-        mutsigs_samples = sample_file['signatures'].value[significant_components,:,sample_start:]
-        loadings_samples = sample_file['loadings'].value[significant_components,:,sample_start:]
+        if is_mcmc:
+            mutsigs_samples = sample_file['signatures'].value[significant_components,:,sample_start:]
+            loadings_samples = sample_file['loadings'].value[significant_components,:,sample_start:]
+        else:
+            mutsigs_samples = sample_file['signatures'].value[significant_components,:,np.newaxis]
+            loadings_samples = sample_file['loadings'].value[:,significant_components,np.newaxis]
+            loadings_samples = np.swapaxes(loadings_samples, 1, 0)
         # loading_samples_all = sample_file['loadings'].value
         if 'runtime' in sample_file:
             runtime = sample_file['runtime'].value
@@ -94,23 +105,27 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                  for name, mu, thetas in zip(msi.sig_names,
                                                msi.mean_expected_loadings,
                                                msi.mean_loadings)]
-        plotting.plot_mutsig_grid(msi.mutsigs_samples, names,
+        plotting.plot_mutsig_grid(msi.mutsigs_samples.squeeze(), names,
                                   subst_type=subst_type, n_cols=1, # = 2
                                   col_size=16, include_labels=False, # = 8
                                   title='Inferred Mutational Signatures',
                                   save_path=mutsig_grid_file, pages=pages)
+        plt.close()
     if loadings_analysis:
         plotting.plot_loadings_matrix(msi.loadings_samples, msi.sig_names,
                                       save_path=loadings_matrix_file)
+        plt.close()
         plotting.plot_loadings_grid(msi.loadings_samples, msi.sig_names,
                                     save_path=loadings_grid_file)
+        plt.close()
 
     if mutsigs_analysis:
         if use_cosmic and (subst_type is None or subst_type == 'SBS'):
             sigs, sig_names = mutsig.cosmic_signatures()
         else:
             sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
-        matches, errors = compare_signatures(msi.mutsigs_samples, msi.sig_names,
+        matches, errors = compare_signatures(msi.mutsigs_samples.squeeze(),
+                                             msi.sig_names,
                                              sigs,  sig_names,
                                              top=top, subst_type=subst_type,
                                              save_path_base=mutsig_comparison_base,
@@ -204,10 +219,12 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
                                      pool, pool_names, subst_type, matches_file,
                                      pages)
+        plt.close()
         if sigs.ndim == 3:
             plotting.plot_mutsig_matches_scatter(matches, errors,
                                                  sigs, sig_names,
                                                  pool, pool_names,
                                                  subst_type, matches_grid_file,
                                                  pages=pages)
+            plt.close()
     return matches, errors

@@ -444,15 +444,15 @@ def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
     plt.show(block=False)
 
 
-### Visualize mutational signatures ###
+### Visualize mutational signatures with kernel PCA ###
 
 def _normalize_for_pca(mutsigs):
     return mutsigs
     #return mutsigs / np.sum(mutsigs, axis=1, keepdims=True)
 
 
-def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None,
-                     save_path=None):
+def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None, ax=None,
+                     save_path=None, show=True):
     """Plot mutational signatures or similar data using PCA
 
     args: a sequence of mutational signature-like data arrays of size
@@ -476,26 +476,27 @@ def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None,
         transform = pca.transform
     palette = sns.color_palette(n_colors=len(args))
 
+    if ax is None: ax = plt.gca()
     for i, arg in enumerate(args):
-        _plot_mutsigs_pca_single(*(list(arg) + [transform, palette[i]]))
+        _plot_mutsigs_pca_single(*(list(arg) + [transform, palette[i], ax]))
 
-    leg = plt.legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
+    leg = ax.legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
     for lh in leg.legendHandles:
         if isinstance(lh, matplotlib.lines.Line2D):
             lh._legmarker.set_alpha(1)
-    plt.xlabel('PC 1')
-    plt.ylabel('PC 2')
+    ax.set_xlabel('PC 1')
+    ax.set_ylabel('PC 2')
     sns.despine()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
-    plt.show(block=False)
+    if show:
+        plt.show(block=False)
 
 
 def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
-                             transform, color):
+                             transform, color, ax):
     pcs = transform(_normalize_for_pca(mutsigs))
     n_samples = pcs.shape[0]
-    ax = plt.gca()
     # adjust alpha based on number of points
     #alpha = min(1, np.sqrt(20)/np.sqrt(n_samples))
     alpha = 1

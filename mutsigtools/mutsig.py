@@ -2,7 +2,9 @@
 # General-purpose functions related to mutational signatures
 
 from scipy import stats
-import numpy as np
+#import numpy as np
+import autograd.numpy as np
+import numpy.testing as testing
 import pandas
 
 from .util import data_file_path
@@ -10,13 +12,13 @@ from .util import data_file_path
 ### Models ###
 
 class MutSigModel(object):
-    def __init__(self, counts, a, a0, b0, alpha, rho):
+    def __init__(self, counts, a, a0=0, b0=0, alpha=0, rho=None):
         self.counts = counts
         self.a = a
         self.a0 = a0
         self.b0 = b0
         self.alpha = alpha * np.ones(counts.shape[0])
-        self.rho = rho.T
+        self.rho = rho.T if rho is not None else None
 
     def log_likelihood(self, theta, r, mu):
         #K, I = r.shape
@@ -50,6 +52,61 @@ class MutSigModel(object):
          ll += np.nansum(-rates + self.counts[:,:,np.newaxis]*np.log(rates), axis=(0,1))
          return ll
 
+    def ARD_NMF_objective(self, theta, r):
+        """
+        theta: K x J matrix-like
+        r: K x I matrix-like
+        """
+        return _ARD_NMF_objective(r.reshape(-1), theta, self.counts, self.a)
+
+    def ARD_NMF_objective_hessian(self, theta, r):
+        return _ARD_NMF_objective_hessian(r.reshape(-1) + 1e-20, theta, self.counts, self.a)
+
+
+
+def _ARD_NMF_objective(r, theta, counts, a):
+    I, J = counts.shape
+    K, _ = theta.shape
+    r = r.reshape((K,I))
+    rates = np.dot(r.T, theta)
+    D1 = np.sum(-counts * np.log(rates) + rates)
+    theta_norms = np.sum(np.abs(theta),1)
+    r_norms = np.sum(np.abs(r),1)
+    b = np.sqrt((a-1)*(a-2)*np.mean(counts)/K)
+    c = I + J + a + 1
+    reg = c * np.sum(np.log(b + r_norms + theta_norms))
+    return D1 + reg
+
+#     def ARD_NMF_objective(self, theta, r):
+#         """
+#         theta: K x J matrix-like
+#         r: K x I matrix-like
+#         """
+#         r_theta = np.concatenate((r.reshape(-1), theta.reshape(-1)))
+#         return _ARD_NMF_objective(r_theta, self.counts, self.a)
+#
+#     def ARD_NMF_objective_hessian(self, theta, r):
+#         r_theta = np.concatenate((r.reshape(-1), theta.reshape(-1)))
+#         return _ARD_NMF_objective_hessian(r_theta + 1e-10, self.counts, self.a)
+#
+#
+#
+# def _ARD_NMF_objective(r_theta, counts, a):
+#     I, J = counts.shape
+#     K = int(r_theta.size / (I + J))
+#     r = r_theta[:(I*K)].reshape((K,I))
+#     theta = r_theta[(I*K):].reshape((K,J))
+#     rates = np.dot(r.T, theta)
+#     D1 = np.sum(-counts * np.log(rates) + rates)
+#     theta_norms = np.sum(np.abs(theta),1)
+#     r_norms = np.sum(np.abs(r),1)
+#     b = np.sqrt((a-1)*(a-2)*np.mean(counts)/K)
+#     c = I + J + a + 1
+#     reg = c * np.sum(np.log(b + r_norms + theta_norms))
+#     return D1 + reg
+
+from autograd import hessian
+_ARD_NMF_objective_hessian = hessian(_ARD_NMF_objective)
 
 
 ### Substitution types ###
@@ -127,9 +184,9 @@ def cosmic_signatures(version='2015'):
                                  for s in construct_substitution_types()])
         inds = np.argsort(our_ordering)
         rev_inds = np.argsort(inds)
-        np.testing.assert_array_equal(our_ordering[inds],
+        testing.assert_array_equal(our_ordering[inds],
                                       sigs['Somatic Mutation Type'].values)
-        np.testing.assert_array_equal(our_ordering,
+        testing.assert_array_equal(our_ordering,
                                       sigs['Somatic Mutation Type'].values[rev_inds])
         sig_cols = sigs.columns.str.startswith('Signature')
         r = sigs.iloc[rev_inds,sig_cols].values.T
@@ -140,5 +197,5 @@ def cosmic_signatures(version='2015'):
     else:
         raise ValueError('invalid COSMIC signature version')
     r[r < 0] = 0
-    np.testing.assert_allclose(np.sum(r, 1), 1.)
+    testing.assert_allclose(np.sum(r, 1), 1.)
     return r, sig_names

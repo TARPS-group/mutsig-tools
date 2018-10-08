@@ -257,36 +257,53 @@ data {
     int<lower=1> I;
     int<lower=1> J;
     int<lower=1> K;
-    int<lower=0> X[I, J];
+    matrix<lower=0>[I, J] X;
     row_vector<lower=0>[J] rho;
     real<lower=0> J0;
     real<lower=0> alpha;
     real<lower=0> eps;
+    real xi1;
+    real xi2;
 }
 
 transformed data {
+    matrix<lower=0, upper=1>[I, J] Xnonzero = rep_matrix(0, I, J);
     real<lower=0> a = 1;
     real<lower=0> a0 = J0 * a + 1;
     real<lower=0> b0 = eps * (a0 - 1);
+    for (j in 1:J)
+        for (i in 1:I)
+            if (X[i,j] > 0)
+                Xnonzero[i,j] = 1;
 }
 
 parameters {
-;
     matrix<lower=0>[K, I] r;
     vector<lower=0>[K] mu;
 }
 
 model {
-    matrix[I, J] mutation_rates;
+    matrix[K, K] xi2mumu;
+    matrix[K, J] rXnonzero;
+    vector[K] bj;
+    matrix[K, K] Aj;
 
     mu ~ inv_gamma(a0, b0);
-    for (k in 1:K) {
+    for (k in 1:K)
         r[k] ~ gamma(alpha, alpha / mu[k]);
-    }
 
+    xi2mumu = 2 * xi2 * mu * mu';
+    rXnonzero = r * Xnonzero;
     for (j in 1:J) {
-
-        target +=
+        bj = (xi1 * col(rXnonzero,j) - 1) .* mu - 1;
+        Aj = rep_matrix(0, K, K);
+        for (i in 1:I) {
+            if (X[i,j] > 0)
+                Aj += col(r,i) * col(r,i)' / X[i,j];
+        }
+        Aj .*= -xi2mumu;
+        target += -.5 * log_determinant(Aj);
+        target += -.5 * bj' * (Aj \ bj);
     }
 }
 
@@ -307,6 +324,9 @@ def compile_model(model_name):
     elif model_name == 'normalized':
         return pystan.StanModel(model_code=normalized_model_code,
                                 model_name='normalized_NMF')
+    elif model_name == 'unnormalized_approx':
+        return pystan.StanModel(model_code=unnormalized_approx_model_code,
+                                model_name='unnormalized_approx_NMF')
     else:
         raise ValueError('invalid model_or_type "{}"'.format(model_name))
 
@@ -326,6 +346,10 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
         model = compile_model(model_or_type)
     else:
         model = model_or_type
+    if model.model_name.startswith('unnormalized_approx_NMF'):
+        del data['a']
+        data['xi1'] = 2.9809779984016664
+        data['xi2'] = -0.9856102482002419
     with util.Timer('inference') as timer:
         if alg == 'MCMC':
             fit = model.sampling(data=data, seed=seed, chains=chains,
