@@ -30,8 +30,9 @@ class MutSigModel(object):
         # p(theta | mu)
         #ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
         # p(X | theta, r)
-        rates = self.rho * r.T.dot(theta)
-        ll = np.nansum(stats.poisson.logpmf(self.counts, rates))
+        # rates = self.rho * r.T.dot(theta)
+        rates = self.rho[:,:,np.newaxis] * np.einsum('ijk,ilk->jlk', r, theta)
+        ll = np.nansum(stats.poisson.logpmf(self.counts[:,:,np.newaxis], rates), axis=(0,1))
         return ll
 
     def joint_log_likelihood(self, theta, r, mu):
