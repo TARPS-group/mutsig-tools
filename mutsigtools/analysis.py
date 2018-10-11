@@ -50,7 +50,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
             runtime = sample_file['runtime'].value
         else:
             runtime = np.nan
-        parameters = {}
+        parameters = dict(K0=significant_components.size)
         for param in ['a', 'a0', 'b0', 'alpha', 'eps',
                       'zeta', 'rho', 'J0', 'J0_mean']:
             if param in sample_file:
@@ -100,11 +100,11 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         loadings_matrix_file = None
         loadings_grid_file = None
         mutsig_comparison_base = None
+    names = ['{} ($\mu =$ {:.2f}, $\\theta_{{max}} =$ {:.2f})'.format(name, mu, np.max(thetas))
+             for name, mu, thetas in zip(msi.sig_names,
+                                           msi.mean_expected_loadings,
+                                           msi.mean_loadings)]
     if mutsigs_analysis:
-        names = ['{} ($\mu =$ {:.2f}, $\\theta_{{max}} =$ {:.2f})'.format(name, mu, np.max(thetas))
-                 for name, mu, thetas in zip(msi.sig_names,
-                                               msi.mean_expected_loadings,
-                                               msi.mean_loadings)]
         plotting.plot_mutsig_grid(msi.mutsigs_samples.squeeze(), names,
                                   subst_type=subst_type, n_cols=1, # = 2
                                   col_size=16, include_labels=False, # = 8
@@ -125,8 +125,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         else:
             sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
         matches, errors = compare_signatures(msi.mutsigs_samples.squeeze(),
-                                             msi.sig_names,
-                                             sigs,  sig_names,
+                                             names, sigs,  sig_names,
                                              top=top, subst_type=subst_type,
                                              save_path_base=mutsig_comparison_base,
                                              pages=pages)

@@ -502,17 +502,16 @@ def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
     alpha = 1
     # useful: https://python-graph-gallery.com/134-how-to-avoid-overplotting-with-python/
     defaults = dict(linestyle='', marker='o', markersize=4, color=color)
+    defaults['alpha'] = alpha if n_samples <= 1000 else 0.05
     defaults.update(kwargs)
     if n_samples > 1000:
-        ax.plot(pcs[:,0], pcs[:,1], alpha=.05, label=mutsig_group_name,
-                **defaults)
+        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, **defaults)
         #ax.scatter(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=.05)
         # res = ax.scatter(np.mean(pcs[:,0]), np.mean(pcs[:,1]))
         # sns.kdeplot(pcs[:,0], pcs[:,1], shade=True,
         #             shade_lowest=False, color=res.get_facecolor()[0])
     else:
-        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=alpha,
-                **defaults)
+        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, **defaults)
     if mutsig_names is not None:
         for i in range(n_samples):
             ax.annotate(mutsig_names[i], (pcs[i,0], pcs[i,1]))

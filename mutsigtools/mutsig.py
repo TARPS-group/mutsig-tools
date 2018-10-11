@@ -12,13 +12,14 @@ from .util import data_file_path
 ### Models ###
 
 class MutSigModel(object):
-    def __init__(self, counts, a, a0=0, b0=0, alpha=0, rho=None):
+    def __init__(self, counts, a, a0=0, b0=0, alpha=0, rho=None, K0=None):
         self.counts = counts
         self.a = a
         self.a0 = a0
         self.b0 = b0
         self.alpha = alpha * np.ones(counts.shape[0])
         self.rho = rho.T if rho is not None else None
+        self.K0 = K0
 
     def log_likelihood(self, theta, r, mu):
         #K, I = r.shape
@@ -57,14 +58,16 @@ class MutSigModel(object):
         theta: K x J matrix-like
         r: K x I matrix-like
         """
-        return _ARD_NMF_objective(r.reshape(-1), theta, self.counts, self.a)
+        return _ARD_NMF_objective(r.reshape(-1), theta,
+                                  self.counts, self.a, self.K0)
 
     def ARD_NMF_objective_hessian(self, theta, r):
-        return _ARD_NMF_objective_hessian(r.reshape(-1) + 1e-20, theta, self.counts, self.a)
+        return _ARD_NMF_objective_hessian(r.reshape(-1) + 1e-20, theta,
+                                          self.counts, self.a, self.K0)
 
 
 
-def _ARD_NMF_objective(r, theta, counts, a):
+def _ARD_NMF_objective(r, theta, counts, a, K0):
     I, J = counts.shape
     K, _ = theta.shape
     r = r.reshape((K,I))
@@ -72,7 +75,7 @@ def _ARD_NMF_objective(r, theta, counts, a):
     D1 = np.sum(-counts * np.log(rates) + rates)
     theta_norms = np.sum(np.abs(theta),1)
     r_norms = np.sum(np.abs(r),1)
-    b = np.sqrt((a-1)*(a-2)*np.mean(counts)/K)
+    b = np.sqrt((a-1)*(a-2)*np.mean(counts)/K0)
     c = I + J + a + 1
     reg = c * np.sum(np.log(b + r_norms + theta_norms))
     return D1 + reg
