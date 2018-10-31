@@ -141,6 +141,7 @@ def check_mugsig_inference_quality(msis, orderings=None, thin=1, **kwargs):
     expected_loadings_samples = np.concatenate(
         [np.swapaxes(msi.expected_loadings_samples[:,ordering], 1, 2) for msi, ordering in zip(msis, orderings)],
         axis=0)
+    print(expected_loadings_samples.shape)
     check_sample_quality(expected_loadings_samples,
                          'the expected loadings (mu)',
                          thin, **kwargs)
@@ -151,6 +152,7 @@ def check_mugsig_inference_quality(msis, orderings=None, thin=1, **kwargs):
         loadings_samples = np.concatenate(
             [msi.loadings_samples[i,ordering].T[np.newaxis,:,:] for msi, ordering in zip(msis, orderings)],
             axis=0)
+        print(loadings_samples.shape)
         check_sample_quality(loadings_samples,   #loading_samples.T[np.newaxis,:,:],
                              'the loadings (theta_{})'.format(i+1),
                              thin, **kwargs)
