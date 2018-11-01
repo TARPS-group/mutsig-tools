@@ -2,6 +2,7 @@
 # General-purpose functions related to mutational signatures
 
 from scipy import stats
+from scipy import special
 #import numpy as np
 import autograd.numpy as np
 import numpy.testing as testing
@@ -21,6 +22,14 @@ class MutSigModel(object):
         self.rho = rho.T if rho is not None else None
         self.K0 = K0
 
+
+    def log_marginal_likelihood(self, theta, r, mu):
+        # estimate the marginal likelihood using the harmonic mean estimator
+        lls = self.log_likelihood(theta, r, mu)
+        # estimate = -log(sum -ll) + log(n_samples)
+        return special.logsumexp(-lls) + np.log(lls.size)
+
+    
     def log_likelihood(self, theta, r, mu):
         #K, I = r.shape
         # p(mu)
