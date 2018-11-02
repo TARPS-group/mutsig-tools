@@ -134,35 +134,40 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
 
 _R_HAT_CUTOFF = 1.1
 
-def check_mugsig_inference_quality(msis, orderings=None, thin=1, **kwargs):
+def check_mugsig_inference_quality(msis, orderings=None, thin=1, verbosity=1, **kwargs):
     if orderings is None and isinstance(msis, tuple):
         orderings = [list(range(msis.loadings_samples.shape[0]))]
         msis  = [msis]
     expected_loadings_samples = np.concatenate(
         [np.swapaxes(msi.expected_loadings_samples[:,ordering], 1, 2) for msi, ordering in zip(msis, orderings)],
         axis=0)
-    print(expected_loadings_samples.shape)
-    check_sample_quality(expected_loadings_samples,
+#    print('msis[0].expected_loadings_samples.shape =', msis[0].expected_loadings_samples.shape)
+#    print('expected_loadings_samples.shape =', expected_loadings_samples.shape)
+    _, OK = check_sample_quality(expected_loadings_samples,
                          'the expected loadings (mu)',
-                         thin, **kwargs)
+                         thin, verbosity=verbosity, **kwargs)
 #    check_sample_quality(np.swapaxes(msi.expected_loadings_samples, 1, 2),
 #                         'the expected loadings (mu)',
 #                         thin, **kwargs)
-    for i in range(msis[0].loadings_samples.shape[0]):
+    for i in range(msis[0].loadings_samples.shape[1]):
         loadings_samples = np.concatenate(
-            [msi.loadings_samples[i,ordering].T[np.newaxis,:,:] for msi, ordering in zip(msis, orderings)],
+            [msi.loadings_samples[ordering,i].T[np.newaxis,:,:] for msi, ordering in zip(msis, orderings)],
             axis=0)
-        print(loadings_samples.shape)
-        check_sample_quality(loadings_samples,   #loading_samples.T[np.newaxis,:,:],
+#        print('msis[0].loadings_samples.shape =', msis[0].loadings_samples.shape)
+#        print('loadings_samples.shape =', loadings_samples.shape)
+        _, OKtmp = check_sample_quality(loadings_samples,   #loading_samples.T[np.newaxis,:,:],
                              'the loadings (theta_{})'.format(i+1),
                              thin, **kwargs)
+        OK = OK and OKtmp
+    if verbosity == 1 and OK:
+        print('The samples look good')
 #    for i, mutsig_samples in enumerate(msi.mutsigs_samples):
 #        check_sample_quality(mutsig_samples.T[np.newaxis,:,:],
 #                             'the mutational signatures (r_{})'.format(i+1),
 #                             thin, **kwargs)
 
 
-def check_sample_quality(samples, name=None, thin=1, **kwargs):
+def check_sample_quality(samples, name=None, thin=1, verbosity=1, **kwargs):
     name = name or 'the parameter'
     if thin > 1:
         samples = samples[:,::thin]
@@ -170,12 +175,15 @@ def check_sample_quality(samples, name=None, thin=1, **kwargs):
                                                 **kwargs)
     n_too_big = np.sum(R_hats > _R_HAT_CUTOFF)
     if n_too_big == 0:
-        print('The samples for {} looks good. All Rhat values are under {:.1f}'.format(
-            name, _R_HAT_CUTOFF))
+        OK = True
+        if verbosity > 1:
+            print('The samples for {} looks good. All Rhat values are under {:.1f}'.format(
+                    name, _R_HAT_CUTOFF))
     else:
         print('{} out {} of the Rhat values for {} were greater than {:.1f} (max value {:.2f})'.format(
             n_too_big, R_hats.size, name, _R_HAT_CUTOFF, np.max(R_hats)))
-    return R_hats
+        OK = False
+    return R_hats, OK
 
 
 ### Comparing Signatures ###
