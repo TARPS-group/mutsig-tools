@@ -73,12 +73,16 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
     mean_mutsigs /= np.sum(mean_mutsigs, axis=1, keepdims=True)
     sig_names = ['{}{}'.format(name_prefix, i+1)
                  for i in range(n_significant_components)]
-    return MutSigInference(sig_names,
-                           expected_loadings_samples[:,significant_components],
-                           mean_expected_loadings[significant_components],
-                           loadings_samples, mean_loadings,
-                           mutsigs_samples, mean_mutsigs,
-                           filename, runtime, parameters)
+    counts = sample_file['counts'] if 'counts' in sample_file else None
+    future_counts = sample_file['future_counts'] if 'future_counts' in sample_file else None
+    return (MutSigInference(sig_names,
+                            expected_loadings_samples[:,significant_components],
+                            mean_expected_loadings[significant_components],
+                            loadings_samples, mean_loadings,
+                            mutsigs_samples, mean_mutsigs,
+                            filename, runtime, parameters),
+            counts,
+            future_counts)
 
 
 ### Visualizations ###
