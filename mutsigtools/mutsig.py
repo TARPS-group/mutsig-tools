@@ -27,9 +27,8 @@ class MutSigModel(object):
         # estimate the marginal likelihood using the harmonic mean estimator
         lls = self.log_likelihood(theta, r, mu)
         # estimate = -log(sum -ll) + log(n_samples)
-        return special.logsumexp(-lls) + np.log(lls.size)
+        return -special.logsumexp(-lls) + np.log(lls.size)
 
-    
     def log_likelihood(self, theta, r, mu):
         #K, I = r.shape
         # p(mu)
