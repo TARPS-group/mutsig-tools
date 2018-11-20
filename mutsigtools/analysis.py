@@ -228,7 +228,7 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         else:
             matches_file = None
             matches_grid_file = None
-            use_pdf = False
+            pages = False
         plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
                                      pool, pool_names, subst_type, matches_file,
                                      pages)

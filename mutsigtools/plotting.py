@@ -211,7 +211,7 @@ def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
     n_rows = len(sigs_lists[0])
     fig, axes = plt.subplots(n_rows, n_cols,
                              figsize=(col_size*n_cols, row_size*n_rows),
-                             sharey=False, sharex=True)
+                             sharey=False, sharex=True, squeeze=False)
     for cind, sigs_list in enumerate(sigs_lists):
         for rind, sig in enumerate(sigs_list):
             plot_mutsig(sig, subst_type=subst_type, ax=axes[rind, cind],
