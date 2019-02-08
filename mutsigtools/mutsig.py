@@ -20,6 +20,8 @@ class MutSigModel(object):
         self.b0 = b0
         self.alpha = alpha * np.ones(counts.shape[0])
         self.rho = rho.T if rho is not None else None
+        if self.rho is not None:
+            self.rho = np.atleast_2d(rho)
         self.K0 = K0
 
 
