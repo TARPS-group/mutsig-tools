@@ -198,7 +198,7 @@ model {
         for (j in 1:J) {
             mutation_rate = 0;
             for (k in 1:K)
-                mutation_rate += r[k,i]*theta[k,j];
+                mutation_rate = mutation_rate + r[k,i]*theta[k,j];
             if (lik_power == 1)
                 X[i, j] ~ poisson(rho[j] * mutation_rate);
             else {
