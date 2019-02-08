@@ -76,6 +76,85 @@ def infer_loadings(model, sigs, sig_names, Xs, a=.1, rho=None, iters=3000,
     return fits, loadings
 
 
+gamma_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    real<lower=0> sample_activity_shape;
+    real<lower=0> sample_activity_mean;
+    real<lower=0> theta_shape;
+    real<lower=0> subst_pop_shape;
+    real<lower=0> subst_pop_mean;
+    real<lower=0> r_shape;
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    matrix<lower=0>[K, I] r;
+    vector<lower=0>[J] sample_activities;
+    vector<lower=0>[I] subst_popularities;
+}
+
+model {
+    matrix[I, J] mutation_rates;
+
+    sample_activities ~ gamma(sample_activity_shape,
+                              sample_activity_shape / sample_activity_mean);
+    subst_popularities ~ gamma(subst_pop_shape,
+                               subst_pop_shape / subst_pop_mean);
+    for (k in 1:K) {
+        theta[k] ~ gamma(theta_shape, sample_activities / mu);
+        r[k] ~ gamma(r_shape, subst_popularities);
+    }
+    mutation_rates = r' * theta;
+
+    for (i in 1:I)
+        X[i] ~ poisson(mutation_rates[i]);
+}
+"""
+
+gamma_mu_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    real<lower=0> sample_activity_shape;
+    real<lower=0> sample_activity_mean;
+    real<lower=0> theta_shape;
+    real<lower=0> subst_pop_shape;
+    real<lower=0> subst_pop_mean;
+    real<lower=0> r_shape;
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    matrix<lower=0>[K, I] r;
+    vector<lower=0>[J] sample_activities;
+    vector<lower=0>[I] subst_popularities;
+    vector<lower=0>[K] mu;
+}
+
+model {
+    matrix[I, J] mutation_rates;
+
+    sample_activities ~ gamma(sample_activity_shape,
+                              sample_activity_shape / sample_activity_mean);
+    subst_popularities ~ gamma(subst_pop_shape,
+                               subst_pop_shape / subst_pop_mean);
+    mu ~ gamma(subst_pop_shape, subst_pop_shape / subst_pop_mean);
+    for (k in 1:K) {
+        theta[k] ~ gamma(theta_shape, sample_activities / mu);
+        r[k] ~ gamma(r_shape, subst_popularities);
+    }
+    mutation_rates = r' * theta;
+
+    for (i in 1:I)
+        X[i] ~ poisson(mutation_rates[i]);
+}
+"""
 
 
 normalized_model_code = """
@@ -84,11 +163,12 @@ data {
     int<lower=1> J;
     int<lower=1> K;
     int<lower=0> X[I, J];
-    int<lower=0> rho[J];
+    real<lower=0> rho[J];
     real<lower=0> J0;
     real<lower=0> a;
     real<lower=0> alpha;
     real<lower=0> eps;
+    real<lower=0, upper=1> lik_power;
 }
 
 transformed data {
@@ -98,29 +178,34 @@ transformed data {
 }
 
 parameters {
-    matrix<lower=0>[J, K] theta;
+    matrix<lower=0>[K, J] theta;
     simplex[I] r[K];
     vector<lower=0>[K] mu;
 }
 
 model {
-    real b;
     real mutation_rate;
 
     for (k in 1:K) {
         mu[k] ~ inv_gamma(a0, b0);
         r[k] ~ dirichlet(alpha_array);
-        b = a / mu[k];
-        for (j in 1:J)
-            theta[j, k] ~ gamma(a, b);
     }
+    for (j in 1:J)
+        for (k in 1:K)
+            theta[k, j] ~ gamma(a, a / mu[k]);
 
     for (i in 1:I)
         for (j in 1:J) {
             mutation_rate = 0;
             for (k in 1:K)
-                mutation_rate += r[k,i]*theta[j,k];
-            X[i, j] ~ poisson(rho[j] * mutation_rate);
+                mutation_rate += r[k,i]*theta[k,j];
+            if (lik_power == 1)
+                X[i, j] ~ poisson(rho[j] * mutation_rate);
+            else {
+                if (X[i, j] > 0)
+                    target += lik_power * X[i, j] * log(mutation_rate);
+                target += -lik_power * rho[j] * mutation_rate;
+            }
         }
 }
 """
@@ -161,6 +246,61 @@ model {
 
     for (i in 1:I)
         X[i] ~ poisson(rho .* mutation_rates[i]);
+}
+"""
+
+power_unnormalized_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    //matrix<lower=0>[I, J] X;
+    int<lower=0> X[I, J];
+    vector<lower=0>[J] rho;
+    real<lower=0> J0;
+    real<lower=0> a;
+    real<lower=0> alpha;
+    real<lower=0> eps;
+    real<lower=0, upper=1> lik_power;
+}
+
+transformed data {
+    real<lower=0> a0 = J0 * a + 1;
+    real<lower=0> b0 = eps * (a0 - 1);
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    matrix<lower=0>[K, I] r;
+    row_vector<lower=0>[K] inv_mu;
+}
+
+model {
+    matrix[I, J] mutation_rates;
+
+    inv_mu ~ gamma(a0, b0);
+    for (k in 1:K) {
+        theta[k] ~ gamma(a, a * inv_mu[k]);
+        r[k] ~ gamma(alpha, alpha * inv_mu[k]);
+    }
+    // theta prior
+    # if (a != 1)
+    #     target += (a-1) * sum(log(theta));
+    # target += -a * sum(inv_mu*theta);
+    #
+    # // r prior
+    # if (alpha != 1)
+    #     target += (alpha-1) * sum(log(r));
+    # target += -alpha * sum(inv_mu*theta);
+
+    // likelihood
+    mutation_rates = r' * theta;
+    # for (j in 1:J)
+    #     for (i in 1:I)
+    #         target += lik_power * lmultiply(X[i,j], mutation_rates[i,j]);
+    # target += -lik_power * sum(mutation_rates * rho);
+    for (i in 1:I)
+        X[i] ~ poisson(rho' .* mutation_rates[i]);
 }
 """
 
@@ -318,6 +458,9 @@ def compile_model(model_name):
     if model_name == 'unnormalized':
         return pystan.StanModel(model_code=unnormalized_model_code,
                                 model_name='unnormalized_NMF')
+    elif model_name == 'power_unnormalized':
+        return pystan.StanModel(model_code=power_unnormalized_model_code,
+                                model_name='power_unnormalized_NMF')
     elif model_name == 'unnormalized_infer_a':
         return pystan.StanModel(model_code=unnormalized_model_infer_a_code,
                                 model_name='unnormalized_infer_a_NMF')
@@ -327,25 +470,37 @@ def compile_model(model_name):
     elif model_name == 'unnormalized_approx':
         return pystan.StanModel(model_code=unnormalized_approx_model_code,
                                 model_name='unnormalized_approx_NMF')
+    elif model_name == 'gamma':
+        return pystan.StanModel(model_code=gamma_model_code,
+                                model_name='gamma_NMF')
     else:
         raise ValueError('invalid model_or_type "{}"'.format(model_name))
 
 
 def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
-              no_rho=False, seed=1, chains=1, iters=1000, alg='MCMC', **kwargs):
-    if alg not in ['MCMC', 'VB']:
+              lik_power=1., no_rho=False, seed=1, chains=1, iters=1000,
+              alg='MCMC', **kwargs):
+    if alg not in ['MCMC', 'VB', 'MAP']:
         raise ValueError('invalid algorithm "{}"'.format(alg))
     I, J = counts.shape
     print('fitting {} signatures from {} samples and {} mutation types'.format(K, J, I))
     J0 = J0 or J
     rho = np.ones(J) if no_rho else .01 * np.sum(counts, axis=0)
     print('seed =', seed)
-    data = {'I' : I, 'J' : J, 'K' : K, 'X' : counts, 'rho' : rho,
-            'J0' : J0, 'a' : a, 'alpha' : alpha, 'eps' : eps }
     if isinstance(model_or_type, str):
         model = compile_model(model_or_type)
     else:
         model = model_or_type
+    if model.model_name.startswith('gamma_NMF'):
+        data = dict(I=I, J=J, K=K, X=counts, sample_activity_shape=alpha,
+                    theta_shape=alpha, subst_pop_shape=alpha, r_shape=alpha,
+                    sample_activity_mean=a, subst_pop_mean=a)
+    else:
+        data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
+                    eps=eps)
+    if (model.model_name.startswith('power')
+        or model.model_name.startswith('normalized_NMF')):
+        data['lik_power'] = lik_power
     if model.model_name.startswith('unnormalized_approx_NMF'):
         del data['a']
         data['xi1'] = 2.9809779984016664
@@ -354,12 +509,15 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
         if alg == 'MCMC':
             fit = model.sampling(data=data, seed=seed, chains=chains,
                                  iter=iters, **kwargs)
-        else:
+        elif alg == 'VB':
             fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
+        else:
+            fit = model.optimizing(data=data, seed=seed, iter=iters*100,
+                                   **kwargs)
     return fit, data, timer.interval
 
 
-def save_fit_results(fit, data, runtime, save_path):
+def save_fit_results(fit, data, runtime, save_path, has_mu=True):
     with h5py.File(save_path, 'w') as f:
         r = fit['r']
         normalizations = np.sum(r, axis=2)
@@ -367,8 +525,9 @@ def save_fit_results(fit, data, runtime, save_path):
             r/normalizations[:,:,np.newaxis], 0, 2)
         f['loadings'] = np.moveaxis(
             fit['theta']*normalizations[:,:,np.newaxis], 0, 2)
-        f['mus'] = np.moveaxis(
-            fit['mu'][:,np.newaxis,:]*normalizations[:,np.newaxis,:], 0, 2)
+        if has_mu:
+            f['mus'] = np.moveaxis(
+                fit['mu'][:,np.newaxis,:]*normalizations[:,np.newaxis,:], 0, 2)
         f['runtime'] = runtime
         f['a'] = data['a']
         f['alpha'] = data['alpha']
