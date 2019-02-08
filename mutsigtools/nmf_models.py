@@ -538,4 +538,4 @@ def save_fit_results(fit, data, runtime, save_path, has_mu=True):
 
 def fit_model_and_save_results(model_or_type, counts, K, save_path, **kwargs):
     fit, data, runtime = fit_model(model_or_type, counts, K, **kwargs)
-    save_fit(fit, data, runtime, save_path)
+    save_fit_results(fit, data, runtime, save_path)
