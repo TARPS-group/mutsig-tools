@@ -508,7 +508,9 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
     with util.Timer('inference') as timer:
         if alg == 'MCMC':
             fit = model.sampling(data=data, seed=seed, chains=chains,
-                                 iter=iters, **kwargs)
+                                 iter=iters, check_hmc_diagnostics=False,
+                                 **kwargs)
+            pystan.check_hmc_diagnostics(fit)
         elif alg == 'VB':
             fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
         else:
