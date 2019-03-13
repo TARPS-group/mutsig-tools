@@ -156,6 +156,116 @@ model {
 }
 """
 
+normalized_hypers_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    real<lower=0> rho[J];
+    real<lower=0> J0;
+    real<lower=0> alpha_shape;
+    real<lower=0> alpha_rate;
+    real<lower=0> a_shape;
+    real<lower=0> a_rate;
+    real<lower=0> eps;
+    real<lower=0, upper=1> lik_power;
+}
+
+parameters {
+    real<lower=0> alpha;
+    real<lower=0> a;
+    matrix<lower=0>[K, J] theta;
+    simplex[I] r[K];
+    vector<lower=0>[K] mu;
+}
+
+transformed parameters {
+    vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+    real<lower=0> a0 = J0 * a + 1;
+    real<lower=0> b0 = eps * (a0 - 1);
+}
+
+model {
+    real mutation_rate;
+
+    alpha ~ gamma(alpha_shape, alpha_rate);
+    a ~ gamma(a_shape, a_rate);
+    for (k in 1:K) {
+        mu[k] ~ inv_gamma(a0, b0);
+        r[k] ~ dirichlet(alpha_array);
+    }
+    for (j in 1:J)
+        for (k in 1:K)
+            theta[k, j] ~ gamma(a, a / mu[k]);
+
+    for (i in 1:I)
+        for (j in 1:J) {
+            mutation_rate = 0;
+            for (k in 1:K)
+                mutation_rate += r[k,i]*theta[k,j];
+            if (lik_power == 1)
+                X[i, j] ~ poisson(rho[j] * mutation_rate);
+            else {
+                if (X[i, j] > 0)
+                    target += lik_power * X[i, j] * log(mutation_rate);
+                target += -lik_power * rho[j] * mutation_rate;
+            }
+        }
+}
+"""
+
+normalized_no_ard_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    real<lower=0> rho[J];
+    real<lower=0> J0;
+    real<lower=0> a;
+    real<lower=0> eps;
+    real<lower=0> alpha;
+    real<lower=0, upper=1> lik_power;
+}
+
+transformed data {
+    vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    simplex[I] r[K];
+    vector<lower=0>[K] mu;
+}
+
+model {
+    real mutation_rate;
+
+    for (k in 1:K) {
+        mu[k] ~ inv_gamma(eps, eps);
+        r[k] ~ dirichlet(alpha_array);
+    }
+    for (j in 1:J)
+        for (k in 1:K)
+            theta[k, j] ~ gamma(a, a / mu[k]);
+
+    for (i in 1:I)
+        for (j in 1:J) {
+            mutation_rate = 0;
+            for (k in 1:K)
+                mutation_rate += r[k,i]*theta[k,j];
+            if (lik_power == 1)
+                X[i, j] ~ poisson(rho[j] * mutation_rate);
+            else {
+                if (X[i, j] > 0)
+                    target += lik_power * X[i, j] * log(mutation_rate);
+                target += -lik_power * rho[j] * mutation_rate;
+            }
+        }
+}
+"""
+
 
 normalized_model_code = """
 data {
@@ -467,6 +577,12 @@ def compile_model(model_name):
     elif model_name == 'normalized':
         return pystan.StanModel(model_code=normalized_model_code,
                                 model_name='normalized_NMF')
+    elif model_name == 'normalized_hypers':
+        return pystan.StanModel(model_code=normalized_hypers_model_code,
+                                model_name='normalized_hypers_NMF')
+    elif model_name == 'normalized_no_ard':
+        return pystan.StanModel(model_code=normalized_no_ard_model_code,
+                                model_name='normalized_no_ard_NMF')
     elif model_name == 'unnormalized_approx':
         return pystan.StanModel(model_code=unnormalized_approx_model_code,
                                 model_name='unnormalized_approx_NMF')
@@ -495,11 +611,14 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
         data = dict(I=I, J=J, K=K, X=counts, sample_activity_shape=alpha,
                     theta_shape=alpha, subst_pop_shape=alpha, r_shape=alpha,
                     sample_activity_mean=a, subst_pop_mean=a)
+    elif model.model_name.startswith('normalized_hypers'):
+        data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, eps=eps,
+                    a_shape=a, a_rate=a, alpha_shape=2, alpha_rate=2/alpha)
     else:
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
                     eps=eps)
     if (model.model_name.startswith('power')
-        or model.model_name.startswith('normalized_NMF')):
+        or model.model_name.startswith('normalized')):
         data['lik_power'] = lik_power
     if model.model_name.startswith('unnormalized_approx_NMF'):
         del data['a']
