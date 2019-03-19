@@ -266,6 +266,61 @@ model {
 }
 """
 
+normalized_gamma_ard_model_code = """
+data {
+    int<lower=1> I;
+    int<lower=1> J;
+    int<lower=1> K;
+    int<lower=0> X[I, J];
+    real<lower=0> rho[J];
+    real<lower=0> J0;
+    real<lower=0> a;
+    real<lower=0> alpha;
+    real<lower=0, upper=1> lik_power;
+}
+
+transformed data {
+    real<lower=0> avg_count = 0;
+    for i in 1:I
+        avg_count += mean(X[i])
+    real<lower=0> scale = avg_count / mean(rho);
+    real<lower=0> a0 = 1/K;
+    real<lower=0> b0 = 1/scale;
+    vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+}
+
+parameters {
+    matrix<lower=0>[K, J] theta;
+    simplex[I] r[K];
+    vector<lower=0>[K] mu;
+}
+
+model {
+    real mutation_rate;
+
+    for (k in 1:K) {
+        mu[k] ~ gamma(a0, b0);
+        r[k] ~ dirichlet(alpha_array);
+    }
+    for (j in 1:J)
+        for (k in 1:K)
+            theta[k, j] ~ gamma(a, a / mu[k]);
+
+    for (i in 1:I)
+        for (j in 1:J) {
+            mutation_rate = 0;
+            for (k in 1:K)
+                mutation_rate += r[k,i]*theta[k,j];
+            if (lik_power == 1)
+                X[i, j] ~ poisson(rho[j] * mutation_rate);
+            else {
+                if (X[i, j] > 0)
+                    target += lik_power * X[i, j] * log(mutation_rate);
+                target += -lik_power * rho[j] * mutation_rate;
+            }
+        }
+}
+"""
 
 normalized_model_code = """
 data {
@@ -583,6 +638,9 @@ def compile_model(model_name):
     elif model_name == 'normalized_no_ard':
         return pystan.StanModel(model_code=normalized_no_ard_model_code,
                                 model_name='normalized_no_ard_NMF')
+    elif model_name == 'normalized_gamma_ard':
+        return pystan.StanModel(model_code=normalized_gamma_ard_model_code,
+                                model_name='normalized_gamma_ard_NMF')
     elif model_name == 'unnormalized_approx':
         return pystan.StanModel(model_code=unnormalized_approx_model_code,
                                 model_name='unnormalized_approx_NMF')
@@ -614,6 +672,8 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
     elif model.model_name.startswith('normalized_hypers'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, eps=eps,
                     a_shape=a, a_rate=a, alpha_shape=2, alpha_rate=2/alpha)
+    elif model.model_name.startswith('normalized_gamma_ard')
+        data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha)
     else:
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
                     eps=eps)
