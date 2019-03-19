@@ -672,7 +672,7 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
     elif model.model_name.startswith('normalized_hypers'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, eps=eps,
                     a_shape=a, a_rate=a, alpha_shape=2, alpha_rate=2/alpha)
-    elif model.model_name.startswith('normalized_gamma_ard')
+    elif model.model_name.startswith('normalized_gamma_ard'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha)
     else:
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
