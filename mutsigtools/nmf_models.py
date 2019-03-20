@@ -281,8 +281,8 @@ data {
 
 transformed data {
     real<lower=0> avg_count = 0;
-    for i in 1:I
-        avg_count += mean(X[i])
+    for (i in 1:I)
+        avg_count += mean(X[i]);
     real<lower=0> scale = avg_count / mean(rho);
     real<lower=0> a0 = 1/K;
     real<lower=0> b0 = 1/scale;
