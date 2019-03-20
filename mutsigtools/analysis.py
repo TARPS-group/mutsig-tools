@@ -91,14 +91,14 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
 def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                                     loadings_analysis=True, top=2,
                                     use_cosmic=True, save_path=None,
-                                    pages=False):
+                                    pages=False, sigs=None, sig_names=None):
     if save_path is not None:
         sourcebase = os.path.splitext(os.path.split(msi.filename)[1])[0]
         save_template = os.path.join(save_path, sourcebase) + '-{}'
         mutsig_grid_file = save_template.format('mutsigs.pdf')
         loadings_matrix_file = save_template.format('loadings-matrix.pdf')
         loadings_grid_file = save_template.format('loadings-grid.pdf')
-        mutsig_comparison_base = save_template.format('COSMIC-comparison')
+        mutsig_comparison_base = save_template.format('comparison')
     else:
         mutsig_grid_file = None
         loadings_matrix_file = None
@@ -124,10 +124,11 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         plt.close()
 
     if mutsigs_analysis:
-        if use_cosmic and (subst_type is None or subst_type == 'SBS'):
-            sigs, sig_names = mutsig.cosmic_signatures()
-        else:
-            sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
+        if None in (sigs, sig_names):
+            if use_cosmic and (subst_type is None or subst_type == 'SBS'):
+                sigs, sig_names = mutsig.cosmic_signatures()
+            else:
+                sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
         matches, errors = compare_signatures(msi.mutsigs_samples.squeeze(),
                                              names, sigs,  sig_names,
                                              top=top, subst_type=subst_type,
