@@ -124,7 +124,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
         plt.close()
 
     if mutsigs_analysis:
-        if None in (sigs, sig_names):
+        if sigs is None or sig_names is None:
             if use_cosmic and (subst_type is None or subst_type == 'SBS'):
                 sigs, sig_names = mutsig.cosmic_signatures()
             else:
