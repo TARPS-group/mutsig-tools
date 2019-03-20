@@ -280,13 +280,17 @@ data {
 }
 
 transformed data {
-    real<lower=0> avg_count = 0;
-    for (i in 1:I)
-        avg_count += mean(X[i]);
-    real<lower=0> scale = avg_count / mean(rho);
-    real<lower=0> a0 = 1/K;
-    real<lower=0> b0 = 1/scale;
+    real<lower=0> total_count = 0;
+    real<lower=0> scale;
+    real<lower=0> a0;
+    real<lower=0> b0;
     vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+    for (i in 1:I)
+        for (j in 1:J)
+            total_count += X[i, j];
+    scale = total_count / mean(rho) / J;
+    a0 = 1./K;
+    b0 = 1./scale;
 }
 
 parameters {
@@ -712,7 +716,7 @@ def save_fit_results(fit, data, runtime, save_path, has_mu=True):
         f['runtime'] = runtime
         f['a'] = data['a']
         f['alpha'] = data['alpha']
-        f['eps'] = data['eps']
+        f['eps'] = data['eps'] if 'eps' in data else 1.
         f['rho'] = data['rho']
         f['J0'] = data['J0']
 
