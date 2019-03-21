@@ -465,27 +465,31 @@ def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None, ax=None,
     """
     if transform is not None and pcs is not None:
         raise ValueError('only one of "transform" and "pcs_from" and be given')
+    if ax is None: 
+        ax = [plt.gca()]
+    elif isinstance(ax, matplotlib.axes._base._AxesBase): 
+        ax = [ax]
+    n_components = len(ax) + 1
     if transform is None:
         if pcs_from is None:
             pcs_from = args[0][0]
         if kernel is None:
-            pca = PCA(n_components=2, whiten=False)
+            pca = PCA(n_components=n_components, whiten=False)
         else:
-            pca = KernelPCA(n_components=2, kernel=kernel, gamma=1.)
+            pca = KernelPCA(n_components=n_components, kernel=kernel, gamma=1.)
         pca.fit(_normalize_for_pca(pcs_from))
         transform = pca.transform
     palette = sns.color_palette(n_colors=len(args))
 
-    if ax is None: ax = plt.gca()
     for i, arg in enumerate(args):
         _plot_mutsigs_pca_single(*(list(arg) + [transform, palette[i], ax]))
 
-    leg = ax.legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
+    leg = ax[-1].legend(bbox_to_anchor=(1.1, 1), loc=2, borderaxespad=0.)
     for lh in leg.legendHandles:
         if isinstance(lh, matplotlib.lines.Line2D):
             lh._legmarker.set_alpha(1)
-    ax.set_xlabel('PC 1')
-    ax.set_ylabel('PC 2')
+    #ax.set_xlabel('PC 1')
+    #ax.set_ylabel('PC 2')
     sns.despine()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
@@ -504,17 +508,21 @@ def _plot_mutsigs_pca_single(mutsigs, mutsig_names, mutsig_group_name, kwargs,
     defaults = dict(linestyle='', marker='o', markersize=4, color=color)
     defaults['alpha'] = alpha if n_samples <= 1000 else 0.05
     defaults.update(kwargs)
-    if n_samples > 1000:
-        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, **defaults)
+    for i in range(len(ax)):
+        ax[i].set_xlabel('PC {}'.format(i+1))
+        ax[i].set_ylabel('PC {}'.format(i+2))
+        if n_samples > 1000:
+            skip = int(n_samples / 1000)
+            ax[i].plot(pcs[::skip,i], pcs[::skip,i+1], label=mutsig_group_name, **defaults)
         #ax.scatter(pcs[:,0], pcs[:,1], label=mutsig_group_name, alpha=.05)
         # res = ax.scatter(np.mean(pcs[:,0]), np.mean(pcs[:,1]))
         # sns.kdeplot(pcs[:,0], pcs[:,1], shade=True,
         #             shade_lowest=False, color=res.get_facecolor()[0])
-    else:
-        ax.plot(pcs[:,0], pcs[:,1], label=mutsig_group_name, **defaults)
-    if mutsig_names is not None:
-        for i in range(n_samples):
-            ax.annotate(mutsig_names[i], (pcs[i,0], pcs[i,1]))
+        else:
+            ax[i].plot(pcs[:,i], pcs[:,i+1], label=mutsig_group_name, **defaults)
+        if mutsig_names is not None:
+            for j in range(n_samples):
+                ax[i].annotate(mutsig_names[j], (pcs[j,i], pcs[j,i+1]))
 
 
 ### Visualizing MC Samples ###
