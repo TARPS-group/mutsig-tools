@@ -60,7 +60,7 @@ def _add_substitution_types_to_plot(subst_type=None, ax=None):
     names, colors, counts, _ = _get_subst_type_plotting_info(subst_type)
     ymin, ymax = ax.get_ylim()
     shift = .05*(ymax - ymin)
-    ax.set_ylim(ymin=ymin-3*shift)
+    ax.set_ylim(bottom=ymin-3*shift)
     inds = np.cumsum([0] + counts)
     for i, (sub, c) in enumerate(zip(names, colors)):
         ax.plot([inds[i], inds[i+1]-1], [ymin-shift, ymin-shift], c=c,
@@ -465,9 +465,9 @@ def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None, ax=None,
     """
     if transform is not None and pcs is not None:
         raise ValueError('only one of "transform" and "pcs_from" and be given')
-    if ax is None: 
+    if ax is None:
         ax = [plt.gca()]
-    elif isinstance(ax, matplotlib.axes._base._AxesBase): 
+    elif isinstance(ax, matplotlib.axes._base._AxesBase):
         ax = [ax]
     n_components = len(ax) + 1
     if transform is None:
