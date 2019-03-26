@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from sklearn.decomposition import NMF
 import pystan
 import h5py
 import numpy as np
@@ -688,11 +689,25 @@ def fit_model(model_or_type, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
         del data['a']
         data['xi1'] = 2.9809779984016664
         data['xi2'] = -0.9856102482002419
+    def init_fun(chain_id=1):
+        model = NMF(n_components=K, init='random', solver='mu',
+                    beta_loss='kullback-leibler', max_iter=1000,
+                    random_state=seed*12423+chain_id)
+        init_loadings = model.fit_transform(counts.T)
+        init_sigs = model.components_
+        normalization = np.sum(init_sigs, axis=1, keepdims=True)
+        init_sigs /= normalization
+        init_sigs += 1e-3 / I
+        init_sigs /= np.sum(init_sigs, axis=1, keepdims=True)
+        init_loadings *= normalization.T
+        init_mu = np.mean(init_loadings, axis=0)
+        return dict(theta=init_loadings.T, r=init_sigs, mu=init_mu)
+    print(init_fun())
     with util.Timer('inference') as timer:
         if alg == 'MCMC':
             fit = model.sampling(data=data, seed=seed, chains=chains,
                                  iter=iters, check_hmc_diagnostics=False,
-                                 **kwargs)
+                                 init=init_fun, **kwargs)
             pystan.check_hmc_diagnostics(fit)
         elif alg == 'VB':
             fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)

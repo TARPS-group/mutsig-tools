@@ -103,7 +103,7 @@ def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
     g = sns.boxplot(data=ci_df, whis=[50,50], showfliers=False, orient='v',
                     ax=ax, linewidth=0, palette=palette)
     if ylim is not None:
-        plt.ylim(ylim)
+        ax.set_ylim(ylim)
     if include_labels:
         g.set_xticklabels(g.get_xticklabels(), fontdict=dict(fontsize=10),
                           rotation=90, family='monospace')
