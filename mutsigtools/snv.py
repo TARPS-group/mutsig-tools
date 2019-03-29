@@ -44,7 +44,7 @@ def add_substitution_info(data, context_key, alt_key, ref_key='ref',
     # extract trinucleotide contexts
     context = data[context_key]
     context_lens = context.str.len()
-    context_length = context_lens[0]
+    context_length = context_lens.iloc[0]
     assert (context_lens == context_length).all()
     if context_length % 2 == 1:
         pass
