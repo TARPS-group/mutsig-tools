@@ -1,1 +1,1 @@
-# mutsig-tools: a package for visualizing and analyzing mutational signatures
+# mutsig-tools: a package for inferring, visualizing, analyzing mutational signatures

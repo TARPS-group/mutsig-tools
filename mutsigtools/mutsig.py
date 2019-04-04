@@ -8,7 +8,7 @@ import autograd.numpy as np
 import numpy.testing as testing
 import pandas
 
-from .util import data_file_path
+from .util import _data_file_path
 
 ### Models ###
 
@@ -178,7 +178,7 @@ def pcawg2018_signatures(subst_type=None):
         n_skip_cols = 1
     else:
         raise ValueError('invalid substitution type "{}"'.format(subst_type))
-    sigs = pandas.read_csv(data_file_path(filename))
+    sigs = pandas.read_csv(_data_file_path(filename))
     r = sigs.iloc[:,n_skip_cols:].values.T
     r[r < 0] = 0
     r /= np.sum(r, axis=1, keepdims=True)
@@ -192,7 +192,7 @@ def pcawg2018_signatures(subst_type=None):
 def cosmic_signatures(version='2015'):
     if version == '2015':
         # load new Alexandrov signatures
-        sigs = pandas.read_csv(data_file_path('alexandrov2015_signatures.tsv'),
+        sigs = pandas.read_csv(_data_file_path('alexandrov2015_signatures.tsv'),
                                sep='\t')
         our_ordering = np.array(["{}[{}>{}]{}".format(s[0],s[4],s[-1],s[2])
                                  for s in construct_substitution_types()])

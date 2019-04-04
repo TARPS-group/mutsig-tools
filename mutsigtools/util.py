@@ -1,20 +1,19 @@
 # Author: Jonathan Huggins <jhuggins@mit.edu>
 # Utility code
 
-import errno
 import os
 import pickle
 import time
 import numpy as np
 
 
-def data_file_path(filename):
+def _data_file_path(filename):
     """Returns the path to an internal file"""
     return os.path.abspath(os.path.join(__file__, '../data', filename))
 
 
 def store_objects(_object_store_loc, **kwargs):
-    create_folder_if_not_exist(_object_store_loc)
+    os.makedirs(_object_store_loc, exist_ok=True)
     for k, v in kwargs.items():
         with open(os.path.join(_object_store_loc, k + '.pck'), 'wb') as f:
             pickle.dump(v, f)
@@ -23,17 +22,6 @@ def store_objects(_object_store_loc, **kwargs):
 def restore_object(_object_store_loc, name):
     with open(os.path.join(_object_store_loc, name + '.pck'), 'rb') as f:
         return pickle.load(f, encoding='bytes')
-
-
-def create_folder_if_not_exist(path):
-    # create the output folder if it doesn't exist
-    try:
-        os.makedirs(path)
-        # print('Created output folder:', path)
-    except OSError as e:
-        if e.errno != errno.EEXIST:
-            print('Unknown error creating output directory', path)
-            raise
 
 
 class NumpySeed(object):

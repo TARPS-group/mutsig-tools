@@ -7,7 +7,6 @@ import pandas
 from collections import namedtuple
 
 from .mutsig import construct_substitution_types
-from .util import create_folder_if_not_exist
 
 ### Generating substitutions for SNV data ###
 
@@ -147,7 +146,7 @@ def generate_location_level_snv_data(path, is_somatic=None,
         if isinstance(save, str):
             save_dir = save
             save = True
-            create_folder_if_not_exist(save_dir)
+            os.makedirs(save_dir)
         else:
             save_dir = fdir
         ll_fname = os.path.splitext(fname)[0] + '-locaton-level-data.npz'

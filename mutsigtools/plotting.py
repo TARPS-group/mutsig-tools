@@ -85,7 +85,7 @@ def _plot_mutsig_simple(sig, subst_type=None, ax=None, ylim=None):
 
 
 def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
-                include_labels=False):
+                include_labels=True):
     if simple:
         _plot_mutsig_simple(np.mean(sig_samples, axis=1), subst_type, ax, ylim)
         return
@@ -97,6 +97,9 @@ def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
     names, colors, counts, palette = _get_subst_type_plotting_info(subst_type)
     ci_data = np.percentile(sig_samples.T, [0, 5, 50, 95, 100], axis=0)
     ci_df = pandas.DataFrame(ci_data) #, columns=names)
+    print(ci_df)
+    if subst_type in [None, 'SBS']:
+        ci_df.column_names = construct_substitution_types() * 6
     #sns.barplot(data=df, ci='sd', orient='h', ax=ax)
     sns.barplot(data=sig_samples.T, ax=ax, ci=None, palette=palette, orient='v',
                 alpha=.5)
