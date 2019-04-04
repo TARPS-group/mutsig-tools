@@ -55,31 +55,36 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
-def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
-                   iters=3000, chains=4, fits=None, normalize=True,
-                   seed=1):
+def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
+                          iters=3000, chains=4, seed=1, stan_seed=9000):
     model = StanModel_cache(model_name='loadings_only')
-    fits = fits or dict()
-    print('inferring loadings for {} samples'.format(len(Xs)))
     K, I = sigs.shape
     if rho is None:
         rho = np.ones(K)
     rho /= np.sum(rho)
+    mu = np.sum(counts) * rho
+    data = dict(I=I, K=K, X=counts, r=sigs, a=a, mu=mu, lik_power=lik_power)
+    np.random.seed(seed)
+    init_fun = lambda chain_id: dict(
+        theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
+    ctrl_dict = dict(max_treedepth=15, adapt_delta=.98)
+    return model.sampling(data=data, seed=stan_seed, chains=chains,
+                          iter=iters, init=init_fun, control=ctrl_dict)
+
+
+def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
+                   iters=3000, chains=4, fits=None, normalize=True,
+                   seed=1):
+    fits = fits or dict()
+    print('inferring loadings for {} samples'.format(len(Xs)))
 
     for s_ind, (sid, X) in enumerate(Xs.items()):
         if sid not in fits:
-            mu = np.sum(X) * rho
             print(s_ind+1, 'Sample', sid)
-            data = dict(I=I, K=K, X=X, r=sigs, a=a, mu=mu, lik_power=lik_power)
-            stan_seed = (hash(sid) + seed) % np.iinfo(np.int32).max
-            np.random.seed(stan_seed//2)
-            init_fun = lambda chain_id: dict(
-                theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
-            ctrl_dict = dict(max_treedepth=15, adapt_delta=.98)
-            fits[sid] = model.sampling(data=data, seed=stan_seed, chains=chains,
-                                       iter=iters, init=init_fun,
-                                       control=ctrl_dict)
-
+            stan_seed = ((hash(sid) + seed) % np.iinfo(np.int32).max)
+            fits[sid] = infer_loadings_single(X, sigs, a, rho, lik_power,
+                                              iters, chains, stan_seed // 2,
+                                              stan_seed)
     # construct dataframe with results
     loadings = pandas.DataFrame({ 'Signature' : sig_names })
     for sid, fit in fits.items():

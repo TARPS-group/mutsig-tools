@@ -1,14 +1,48 @@
-    # Author: Jonathan Huggins <jhuggins@mit.edu>
+# Author: Jonathan Huggins <jhuggins@mit.edu>
 # General-purpose functions related to mutational signatures
 
-from scipy import stats
-from scipy import special
-#import numpy as np
+from scipy import stats, special
 import autograd.numpy as np
+from autograd import hessian
 import numpy.testing as testing
 import pandas
 
 from .util import _data_file_path
+from .models import infer_loadings_single
+
+
+def infer_variant_type_probabilities(counts, signatures, variant_type_probs):
+    """Infer the probabilities of variant types based on signatures analysis.
+
+    Parameters
+    ----------
+    counts : array-like of integers, shape=(n_mutation_types,)
+        Observed counts of each mutation type.
+
+    signatures : array-like matrix, shape=(n_signatures, n_mutation_types)
+        Signatures to sue for inference.
+
+    variant_type_probs : array-like matrix, shape=(n_variant_types, n_signatures)
+        Probability that a mutation from each signture belongs to each
+        variant type. The columns must sum to one.
+
+    Returns
+    -------
+    probs : ndarray of floats with shape=(n_variant_types,)
+    """
+    if counts.ndim != 1:
+        raise ValueError('counts must have dimension 1')
+    if counts.size != signatures.shape[1]:
+        raise ValueError('counts / signatures dimension mismatch')
+    if signatures.shape[0] != variant_type_probs.shape[1]:
+        raise ValueError('signatures / variant_type_probs dimension mismatch')
+    testing.assert_allclose(np.sum(variant_type_probs, axis=0), 1.)
+    loadings_samples = infer_loadings_single(counts, signatures)['theta']
+    print(np.mean(loadings_samples, axis=0))
+    prob_samples = loadings_samples.dot(variant_type_probs.T)
+    prob_samples = prob_samples / np.sum(prob_samples, axis=1, keepdims=True)
+    return np.mean(prob_samples, axis=0)
+
 
 ### Models ###
 
@@ -23,7 +57,6 @@ class MutSigModel(object):
         if self.rho is not None:
             self.rho = np.atleast_2d(rho)
         self.K0 = K0
-
 
     def log_marginal_likelihood(self, theta, r, mu):
         # estimate the marginal likelihood using the harmonic mean estimator
@@ -77,7 +110,6 @@ class MutSigModel(object):
                                           self.counts, self.a, self.K0)
 
 
-
 def _ARD_NMF_objective(r, theta, counts, a, K0):
     I, J = counts.shape
     K, _ = theta.shape
@@ -119,7 +151,6 @@ def _ARD_NMF_objective(r, theta, counts, a, K0):
 #     reg = c * np.sum(np.log(b + r_norms + theta_norms))
 #     return D1 + reg
 
-from autograd import hessian
 _ARD_NMF_objective_hessian = hessian(_ARD_NMF_objective)
 
 
