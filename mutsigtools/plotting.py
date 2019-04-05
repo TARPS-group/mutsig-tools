@@ -97,9 +97,9 @@ def plot_mutsig(sig_samples, subst_type=None, simple=False, ax=None, ylim=None,
     names, colors, counts, palette = _get_subst_type_plotting_info(subst_type)
     ci_data = np.percentile(sig_samples.T, [0, 5, 50, 95, 100], axis=0)
     ci_df = pandas.DataFrame(ci_data) #, columns=names)
-    print(ci_df)
-    if subst_type in [None, 'SBS']:
-        ci_df.column_names = construct_substitution_types() * 6
+    # print(ci_df)
+    # if subst_type in [None, 'SBS']:
+    #     ci_df.column_names = mutsig.construct_substitution_types() * 6
     #sns.barplot(data=df, ci='sd', orient='h', ax=ax)
     sns.barplot(data=sig_samples.T, ax=ax, ci=None, palette=palette, orient='v',
                 alpha=.5)
@@ -326,6 +326,7 @@ def _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
     plt.show(block=False)
 
 
+
 def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
                                        pool, pool_names, subst_type, save_path):
     top = errors.shape[1]
@@ -363,6 +364,24 @@ def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
             plt.show(block=False)
             plt.close()
 
+
+def plot_coverage_grid(percentiles, coverages, titles=None, save_path=None):
+    n_rows, n_cols, _ = coverages.shape
+    fig, axes = plt.subplots(n_rows, n_cols, squeeze=False,
+                             figsize=(5*n_cols, 5*n_rows))
+    for i in range(n_rows):
+        axes[i,0].set_ylabel('actual coverage')
+        for j in range(n_cols):
+            ax = axes[i,j]
+            ax.plot(percentiles, percentiles, '--k')
+            ax.plot(percentiles, coverages[i,j])
+            ax.set_xlabel('nominal coverage')
+            if titles is not None: ax.set_title(titles[i,j])
+    sns.despine()
+    plt.tight_layout()
+    if save_path is not None:
+        plt.savefig(save_path, bbox_inches='tight')
+    plt.show(block=False)
 
 ## Plotting Loadings ##
 

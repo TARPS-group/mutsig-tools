@@ -133,7 +133,8 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                                              names, sigs,  sig_names,
                                              top=top, subst_type=subst_type,
                                              save_path_base=mutsig_comparison_base,
-                                             pages=pages)
+                                             pages=pages,
+                                             short_sig_names=msi.sig_names)
         return sigs, sig_names, matches, errors
 
 
@@ -215,7 +216,8 @@ def match_signatures(sigs, pool, error_fun=None, top=1):
 
 def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
                        subst_type=None, error_fun=cosine_dissimilarity,
-                       plot=True, save_path_base=None, pages=False):
+                       plot=True, save_path_base=None, pages=False,
+                       short_sig_names=None):
     """Find best signatures matches from a pool of candidates"""
     if sigs.ndim == 3:
         mean_sigs = np.mean(sigs, axis=2)
@@ -226,9 +228,11 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         if save_path_base is not None:
             matches_file = save_path_base + '.pdf'
             matches_grid_file = save_path_base + '-grid.pdf'
+            coverage_file = save_path_base + '-coverage.pdf'
         else:
             matches_file = None
             matches_grid_file = None
+            coverage_file = None
             pages = False
         plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
                                      pool, pool_names, subst_type, matches_file,
@@ -241,4 +245,49 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
                                                  subst_type, matches_grid_file,
                                                  pages=pages)
             plt.close()
+            # compute coverage and plot
+            short_sig_names = short_sig_names or sig_names
+            percentiles = np.array([50,60,70,80,90,95,98])
+            coverages = np.zeros((matches.shape[0], top, percentiles.size))
+            titles = np.full((matches.shape[0], top), '', dtype=object)
+            for i, inds in enumerate(matches):
+                for j, ind in enumerate(inds):
+                    _, coverages[i,j] = compute_coverage(sigs[i].T, pool[ind],
+                                                         percentiles)
+                    titles[i,j] = '{} ({})'.format(short_sig_names[i],
+                                                   pool_names[ind])
+            plotting.plot_coverage_grid(percentiles, coverages, titles,
+                                        coverage_file)
     return matches, errors
+
+
+def compute_coverage(samples, true_values, percentiles):
+    """Compute actual coverage at different percentiles.
+
+    Parameters
+    ----------
+    samples : array-like matrix, shape=(n_samples, n_components)
+        Posterior samples.
+
+    true_values : array-like, shape=(n_components)
+        True parameter values.
+
+    percentiles : array-like
+        Percentiles to compute.
+
+    Returns
+    -------
+    probs : ndarray of floats with shape=(n_variant_types,)
+    """
+    percentiles = np.asarray(percentiles)
+    coverage = np.array([_compute_coverage(samples, true_values, percentile)
+                            for percentile in percentiles])
+    return percentiles, coverage
+
+def _compute_coverage(samples, true_values, percentile):
+    half_missing = (100 - percentile) / 2.
+    # 2 x n_components
+    intervals = np.percentile(samples, [half_missing, 100-half_missing], axis=0)
+    included = np.logical_and(intervals[0] < true_values,
+                              true_values < intervals[1])
+    return 100*np.mean(included)
