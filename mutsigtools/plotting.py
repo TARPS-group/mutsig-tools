@@ -154,8 +154,9 @@ def _plot_mutsig_grid(sig_samples, sig_names, subst_type, save_path,
         axes[rind,col].set_axis_off()
     if title is not None:
         plt.suptitle(title)
-        plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
+        # plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
     sns.despine()
+    plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)
@@ -186,6 +187,7 @@ def _plot_mutsig_grid_pages(sig_samples, sig_names, subst_type, save_path,
                 else:
                     ax.set_axis_off()
             sns.despine()
+            plt.tight_layout()
             pdf.savefig(box_inches='tight')
             plt.show(block=False)
             plt.close()
@@ -223,7 +225,8 @@ def _plot_mutsig_comparison(sigs_lists, names_lists, subst_type, save_path,
     sns.despine()
     if title is not None:
         plt.suptitle(title)
-        plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
+        #plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*n_rows)))
+    plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)
@@ -248,6 +251,7 @@ def _plot_mutsig_comparison_pages(sigs_lists, names_lists, subst_type,
                             include_labels=include_labels)
                 ax.set_title(names_lists[cind][rind])
             sns.despine()
+            plt.tight_layout()
             pdf.savefig(box_inches='tight')
             plt.show(block=False)
             plt.close()
@@ -319,8 +323,9 @@ def _plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
                           bbox_to_anchor=(1.05, 1), loc=2, borderaxespad=0.)
     if title is not None:
         plt.suptitle(title)
-        plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*num_sigs)))
+        #plt.subplots_adjust(top=max(.9, 1. - 1.75/(row_size*num_sigs)))
     sns.despine()
+    plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)
@@ -360,6 +365,8 @@ def _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
                 if j == top-1:
                     ax.legend(legend_items, names, bbox_to_anchor=(1.05, 1),
                               loc=2, borderaxespad=0.)
+            sns.despine()
+            plt.tight_layout()
             pdf.savefig(box_inches='tight')
             plt.show(block=False)
             plt.close()
@@ -431,9 +438,10 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
     sns.despine()
     if title is not None:
         plt.suptitle(title)
-        top = 1. - 1.75/(row_size*n_rows)
+        #top = 1. - 1.75/(row_size*n_rows)
         #print(top)
-        plt.subplots_adjust(top=max(.9, .97))
+        #plt.subplots_adjust(top=max(.9, .97))
+    plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)
