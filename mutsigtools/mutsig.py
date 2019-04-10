@@ -11,7 +11,7 @@ from .util import _data_file_path
 from .models import infer_loadings_single
 
 
-def infer_variant_type_probabilities(counts, signatures, variant_type_probs):
+def infer_variant_type_probabilities(counts, signatures, type_sig_probs):
     """Infer the probabilities of variant types based on signatures analysis.
 
     Parameters
@@ -20,26 +20,26 @@ def infer_variant_type_probabilities(counts, signatures, variant_type_probs):
         Observed counts of each mutation type.
 
     signatures : array-like matrix, shape=(n_signatures, n_mutation_types)
-        Signatures to sue for inference.
+        Signatures to use for inference.
 
-    variant_type_probs : array-like matrix, shape=(n_variant_types, n_signatures)
+    type_sig_probs : array-like matrix, shape=(n_variant_types, n_signatures)
         Probability that a mutation from each signture belongs to each
         variant type. The columns must sum to one.
 
     Returns
     -------
-    probs : ndarray of floats with shape=(n_variant_types,)
+    probs : ndarray of floats with shape=(n_variant_types, n_mutation_types)
     """
     if counts.ndim != 1:
         raise ValueError('counts must have dimension 1')
     if counts.size != signatures.shape[1]:
         raise ValueError('counts / signatures dimension mismatch')
-    if signatures.shape[0] != variant_type_probs.shape[1]:
+    if signatures.shape[0] != type_sig_probs.shape[1]:
         raise ValueError('signatures / variant_type_probs dimension mismatch')
-    testing.assert_allclose(np.sum(variant_type_probs, axis=0), 1.)
+    testing.assert_allclose(np.sum(type_sig_probs, axis=0), 1.)
     loadings_samples = infer_loadings_single(counts, signatures)['theta']
-    print(np.mean(loadings_samples, axis=0))
-    prob_samples = loadings_samples.dot(variant_type_probs.T)
+    prob_samples = np.einsum('nk,tk,ki->nti', loadings_samples, type_sig_probs,
+                             signatures)
     prob_samples = prob_samples / np.sum(prob_samples, axis=1, keepdims=True)
     return np.mean(prob_samples, axis=0)
 
@@ -186,10 +186,12 @@ def load_signatures(fname, n_substitutions=96):
 
     # check substitution ordering
     substitution_types = construct_substitution_types()
-    assert np.all(np.asarray(substitution_types) == data.values[:,0])
+    if not np.all(np.asarray(substitution_types) == data.values[:,0]):
+        raise RuntimeError('unexpectd substitution types')
 
     r = np.array(data.values[:,1:], dtype=float).T
-    assert r.shape[1] == n_substitutions
+    if r.shape[1] != n_substitutions:
+        raise RuntimeError('unexpected number of substitution types')
     # normalize
     r /= np.sum(r, axis=1, keepdims=True)
     sig_names = list(data)[1:]
@@ -238,7 +240,8 @@ def cosmic_signatures(version='2015'):
         sig_names = sigs.columns.values[sig_cols]
     elif version == '2013':
         # load old Alexandrov signatures
-        r, sig_names = snv.load_signatures('../alexandrov2013_signatures.tsv')
+        r, sig_names = snv.load_signatures(
+            _data_file_path('alexandrov2013_signatures.tsv'))
     else:
         raise ValueError('invalid COSMIC signature version')
     r[r < 0] = 0
