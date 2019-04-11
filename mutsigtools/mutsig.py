@@ -11,7 +11,8 @@ from .util import _data_file_path
 from .models import infer_loadings_single
 
 
-def infer_variant_type_probabilities(counts, signatures, type_sig_probs):
+def infer_variant_type_probabilities(counts, signatures, type_sig_probs,
+                                     **kwargs):
     """Infer the probabilities of variant types based on signatures analysis.
 
     Parameters
@@ -26,6 +27,9 @@ def infer_variant_type_probabilities(counts, signatures, type_sig_probs):
         Probability that a mutation from each signture belongs to each
         variant type. The columns must sum to one.
 
+    **kwargs
+        Keyword arguments to pass to `infer_loadings_single`
+
     Returns
     -------
     probs : ndarray of floats with shape=(n_variant_types, n_mutation_types)
@@ -37,7 +41,8 @@ def infer_variant_type_probabilities(counts, signatures, type_sig_probs):
     if signatures.shape[0] != type_sig_probs.shape[1]:
         raise ValueError('signatures / variant_type_probs dimension mismatch')
     testing.assert_allclose(np.sum(type_sig_probs, axis=0), 1.)
-    loadings_samples = infer_loadings_single(counts, signatures)['theta']
+    loadings_samples = infer_loadings_single(counts, signatures,
+                                             **kwargs)['theta']
     prob_samples = np.einsum('nk,tk,ki->nti', loadings_samples, type_sig_probs,
                              signatures)
     prob_samples = prob_samples / np.sum(prob_samples, axis=1, keepdims=True)
