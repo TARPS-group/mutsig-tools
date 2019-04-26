@@ -33,6 +33,8 @@ def infer_variant_type_probabilities(counts, signatures, type_sig_probs,
     Returns
     -------
     probs : ndarray of floats with shape=(n_variant_types, n_mutation_types)
+
+    loadings_samples : ndarray of floats with shape=(n_samples, n_signatures)
     """
     if counts.ndim != 1:
         raise ValueError('counts must have dimension 1')
@@ -46,7 +48,7 @@ def infer_variant_type_probabilities(counts, signatures, type_sig_probs,
     prob_samples = np.einsum('nk,tk,ki->nti', loadings_samples, type_sig_probs,
                              signatures)
     prob_samples = prob_samples / np.sum(prob_samples, axis=1, keepdims=True)
-    return np.mean(prob_samples, axis=0)
+    return np.mean(prob_samples, axis=0), loadings_samples
 
 
 ### Models ###
