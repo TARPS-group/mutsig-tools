@@ -36,21 +36,22 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
             expected_loadings_samples = sample_file['value'].value[np.newaxis,:,np.newaxis]
         mean_expected_loadings = np.mean(expected_loadings_samples,
                                          axis=-1).squeeze()
-        significant_components = mean_expected_loadings > cutoff
-        n_significant_components = np.sum(significant_components)
+        sorted_inds = np.argsort(mean_expected_loadings)[::-1]
+        n_significant_components = np.sum(mean_expected_loadings > cutoff)
+        significant_inds = sorted_inds[:n_significant_components]
         if is_mcmc:
-            mutsigs_samples = sample_file['signatures'].value[significant_components,:,sample_start:]
-            loadings_samples = sample_file['loadings'].value[significant_components,:,sample_start:]
+            mutsigs_samples = sample_file['signatures'].value[significant_inds,:,sample_start:]
+            loadings_samples = sample_file['loadings'].value[significant_inds,:,sample_start:]
         else:
-            mutsigs_samples = sample_file['signatures'].value[significant_components,:,np.newaxis]
-            loadings_samples = sample_file['loadings'].value[:,significant_components,np.newaxis]
+            mutsigs_samples = sample_file['signatures'].value[significant_inds,:,np.newaxis]
+            loadings_samples = sample_file['loadings'].value[:,significant_inds,np.newaxis]
             loadings_samples = np.swapaxes(loadings_samples, 1, 0)
         # loading_samples_all = sample_file['loadings'].value
         if 'runtime' in sample_file:
             runtime = sample_file['runtime'].value
         else:
             runtime = np.nan
-        parameters = dict(K0=significant_components.size)
+        parameters = dict(K0=sorted_inds.size)
         for param in ['a', 'a0', 'b0', 'alpha', 'eps',
                       'zeta', 'rho', 'J0', 'J0_mean']:
             if param in sample_file:
@@ -60,7 +61,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
         print(n_significant_components, 'significant components',
               'with expected loadings of',
               ', '.join(['{:.3f}'.format(x) for x in
-                         mean_expected_loadings[significant_components]]))
+                         mean_expected_loadings[significant_inds]]))
         if np.isnan(runtime):
             runtime_str = 'not recorded'
         elif runtime > 10:
@@ -76,8 +77,8 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
     counts = sample_file['counts'] if 'counts' in sample_file else None
     future_counts = sample_file['future_counts'] if 'future_counts' in sample_file else None
     return (MutSigInference(sig_names,
-                            expected_loadings_samples[:,significant_components],
-                            mean_expected_loadings[significant_components],
+                            expected_loadings_samples[:,significant_inds],
+                            mean_expected_loadings[significant_inds],
                             loadings_samples, mean_loadings,
                             mutsigs_samples, mean_mutsigs,
                             filename, runtime, parameters),
