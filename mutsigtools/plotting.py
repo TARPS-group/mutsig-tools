@@ -267,17 +267,17 @@ def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names,
                                   for m, e in zip(m_list, e_list)]
                                     for m_list, e_list in zip(matches.T, errors.T)]
     plot_mutsig_comparison(sigs_lists, names_lists, subst_type=subst_type,
-                           title='Comparison of Best Signature Matches',
+                           #title='Comparison of Best Signature Matches',
                            save_path=save_path, pages=pages)
 
 
 def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
                                 pool, pool_names, subst_type=None,
                                 save_path=None,
-                                title='Comparison of Best Signature Matches',
+                                #title='Comparison of Best Signature Matches',
                                 pages=False):
     if sigs.ndim != 3:
-        raise ValueError('Only signatures with MC samples are supported')
+        raise ValueError('Only signatures with multiple samples are supported')
     if pages:
         _plot_mutsig_matches_scatter_pages(matches, errors, sigs, sig_names,
                                            pool, pool_names, subst_type,
