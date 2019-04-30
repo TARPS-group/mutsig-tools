@@ -274,7 +274,7 @@ def plot_mutsig_matches(matches, errors, sigs, sig_names, pool, pool_names,
 def plot_mutsig_matches_scatter(matches, errors, sigs, sig_names,
                                 pool, pool_names, subst_type=None,
                                 save_path=None,
-                                #title='Comparison of Best Signature Matches',
+                                title=None, #'Comparison of Best Signature Matches',
                                 pages=False):
     if sigs.ndim != 3:
         raise ValueError('Only signatures with multiple samples are supported')
