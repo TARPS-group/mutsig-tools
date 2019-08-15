@@ -42,16 +42,16 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     else:
         cache_fn = 'cached-{}-{}.pck'.format(model_name, code_hash)
     cache_file = os.path.join(stan_model_dir, cache_fn)
-    try:
+    if os.path.exists(cache_file):
+        print('Using cached StanModel{}'.format('' if model_name is None
+                                                else ' for ' + model_name))
         with open(cache_file, 'rb') as f:
             sm = pickle.load(f)
-    except:
+    else:
         sm = pystan.StanModel(model_code=model_code, model_name=model_name)
         with open(cache_file, 'wb') as f:
             pickle.dump(sm, f)
-    else:
-        print('Using cached StanModel{}'.format('' if model_name is None
-                                                else ' for ' + model_name))
+
     return sm
 
 
