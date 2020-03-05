@@ -448,27 +448,51 @@ def plot_loadings_grid(loadings_samples, sig_names, sample_names=None,
 
 
 def plot_loadings_matrix(loadings_samples, sig_names=None, sample_names=None,
-                         save_path=None, title='Signature Loadings by Sample'):
+                         save_path=None, normalize=True,
+                         title='Signature Loadings by Sample'):
     # loadings_samples is n_signatures x n_samples [x n_monte_carlo_samples]
     if loadings_samples.ndim == 3:
         loadings = np.mean(loadings_samples, axis=-1)
     else:
         loadings = loadings_samples
     n_signatures, n_samples = loadings.shape
-    plt.figure(figsize=(.9*n_samples, 3 + .95*n_signatures))
-    ax = plt.gca()
-    normalized_loadings = np.array(100 * loadings / np.sum(loadings, axis=0,
-                                                           keepdims=True),
-                                   dtype=int)
-    df = pandas.DataFrame(normalized_loadings, sig_names, sample_names)
+    heatmap_height = .9*n_signatures
+    width = .9*n_samples
+    if normalize:
+        barplot_height = 4
+        total_loadings = np.sum(loadings, axis=0, keepdims=True)
+        loadings = np.array(100 * loadings / total_loadings, dtype=int)
+        fig, axes = plt.subplots(nrows=2, ncols=1, sharex=True, squeeze=False,
+                                 figsize=(width, heatmap_height+barplot_height),
+                                 gridspec_kw={'height_ratios': [barplot_height,
+                                                                heatmap_height]})
+        bar_ax = axes[0,0]
+        bar_ax.bar(.5 + np.arange(n_samples), total_loadings.squeeze())
+        sns.despine(ax=bar_ax)
+        bar_ax.set_xticklabels([])
+        bar_ax.set_ylabel('mutation count')
+        bar_ax.set_yscale('log')
+        ax = axes[1,0]
+        cbar = False
+        title_ax = bar_ax
+        # cbar_ax = axes[1,1]
+    else:
+        plt.figure(figsize=(3*width, heatmap_height))
+        ax = plt.gca()
+        cbar = False
+        title_ax = ax
+        #cbar_ax = None
+    df = pandas.DataFrame(loadings, sig_names, sample_names)
     cmap = sns.diverging_palette(220, 10, as_cmap=True)
-    sns.heatmap(df, cmap=cmap, center=0, annot=True, fmt="d",
-                square=True, linewidths=.5, cbar_kws={"shrink": .5})
-    plt.xlabel('Sample')
+    sns.heatmap(df, ax=ax, cmap=cmap, center=0, annot=True, fmt="d",
+                square=False, linewidths=.5, cbar=cbar, #cbar_ax=cbar_ax)
+                cbar_kws={"shrink": .5})
+    ax.set_xlabel('Sample')
+
     if sig_names is None:
         plt.ylabel('Signature')
     if title is not None:
-        plt.title(title)
+        title_ax.set_title(title)
     if save_path is not None:
         plt.savefig(save_path, bbox_inches='tight')
     plt.show(block=False)

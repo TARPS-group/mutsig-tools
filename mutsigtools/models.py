@@ -100,7 +100,7 @@ def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
 
 def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
               lik_power=1., no_rho=False, seed=1, chains=1, iters=1000,
-              alg='MCMC', **kwargs):
+              alg='MCMC', init=None, **kwargs):
     if alg not in ['MCMC', 'VB', 'MAP']:
         raise ValueError('invalid algorithm "{}"'.format(alg))
     I, J = counts.shape
@@ -141,17 +141,18 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
         init_loadings *= normalization.T
         init_mu = np.mean(init_loadings, axis=0)
         return dict(theta=init_loadings.T, r=init_sigs, mu=init_mu)
+    init = init or init_fun
     with Timer('inference') as timer:
         if alg == 'MCMC':
             fit = model.sampling(data=data, seed=seed, chains=chains,
                                  iter=iters, check_hmc_diagnostics=False,
-                                 init=init_fun, **kwargs)
+                                 init=init, **kwargs)
             pystan.check_hmc_diagnostics(fit)
         elif alg == 'VB':
             fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
         else:
             fit = model.optimizing(data=data, seed=seed, iter=iters*100,
-                                   **kwargs)
+                                   init=init, **kwargs)
     return fit, data, timer.interval
 
 
