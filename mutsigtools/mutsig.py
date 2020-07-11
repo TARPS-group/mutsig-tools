@@ -74,7 +74,7 @@ class MutSigModel(object):
         sigma_squared_hat = np.var(ll)
         return mu_hat - sigma_squared_hat / 4
 
-    def log_likelihood(self, theta, r, mu):
+    def log_likelihood(self, theta, r, mu, over = "t"):
         #K, I = r.shape
         # p(mu)
         #ll = np.sum(stats.invgamma.logpdf(mu, self.a0, scale=self.b0))
@@ -84,8 +84,13 @@ class MutSigModel(object):
         #ll += np.sum(stats.gamma.logpdf(theta, self.a, scale=mu.T))
         # p(X | theta, r)
         # rates = self.rho * r.T.dot(theta)
+        if over == "t":
+            axis = (0, 1)
+        elif over == "n":
+            axis = (0, 2)
         rates = self.rho[:,:,np.newaxis] * np.einsum('ijk,ilk->jlk', r, theta)
-        ll = np.nansum(stats.poisson.logpmf(self.counts[:,:,np.newaxis], rates), axis=(0,1))
+        # print(rates.shape)  # order is d x n x t
+        ll = np.nansum(stats.poisson.logpmf(self.counts[:,:,np.newaxis], rates), axis=axis) 
         return ll
 
     def joint_log_likelihood(self, theta, r, mu):
