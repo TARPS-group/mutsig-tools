@@ -239,7 +239,7 @@ def pcawg2018_signatures(subst_type=None):
 
 def cosmic_signatures(version='2015'):
     if version == '2015':
-        # load new Alexandrov signatures
+        # load COSMIC v2 signatures
         sigs = pandas.read_csv(_data_file_path('alexandrov2015_signatures.tsv'),
                                sep='\t')
         our_ordering = np.array(["{}[{}>{}]{}".format(s[0],s[4],s[-1],s[2])
@@ -254,8 +254,8 @@ def cosmic_signatures(version='2015'):
         r = sigs.iloc[rev_inds,sig_cols].values.T
         sig_names = sigs.columns.values[sig_cols]
     elif version == '2013':
-        # load old Alexandrov signatures
-        r, sig_names = snv.load_signatures(
+        # load COSMIC v1 signatures
+        r, sig_names = mutsig.load_signatures(
             _data_file_path('alexandrov2013_signatures.tsv'))
     else:
         raise ValueError('invalid COSMIC signature version')
