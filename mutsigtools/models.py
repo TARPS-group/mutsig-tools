@@ -99,8 +99,8 @@ def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
 
 
 def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
-              lik_power=1., no_rho=False, seed=1, chains=1, iters=1000,
-              alg='MCMC', init=None, **kwargs):
+              a0=2, b0=4, lik_power=1., no_rho=False, seed=1, chains=1,
+              iters=1000, alg='MCMC', init=None, **kwargs):
     if alg not in ['MCMC', 'VB', 'MAP']:
         raise ValueError('invalid algorithm "{}"'.format(alg))
     I, J = counts.shape
@@ -118,6 +118,9 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
                     a_shape=a, a_rate=a, alpha_shape=2, alpha_rate=2/alpha)
     elif model_name.startswith('normalized_gamma_ard'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha)
+    elif model_name == 'normalized_nmf_v2':
+        data = dict(I=I, J=J, K=K, X=counts, rho=rho, alpha0=a, eps=eps,
+                    alpha=alpha, a0=a0, b0=b0, lik_power=lik_power)
     else:
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
                     eps=eps)
