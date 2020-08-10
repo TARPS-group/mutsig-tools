@@ -25,7 +25,7 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
                                                  'parameters',
                                                  ])
 
-def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
+def load_julia_samples(filename, cutoff=1, name_prefix='New Signature ',
                        verbose=True, sample_start=0):
     with h5py.File(filename, 'r') as sample_file:
         is_mcmc = 'mus' in sample_file
@@ -37,7 +37,7 @@ def load_julia_samples(filename, cutoff=1e-1, name_prefix='New Signature ',
         mean_expected_loadings = np.mean(expected_loadings_samples,
                                          axis=-1).squeeze()
         sorted_inds = np.argsort(mean_expected_loadings)[::-1]
-        n_significant_components = np.sum(mean_expected_loadings > cutoff)
+        n_significant_components = np.sum(np.median(expected_loadings_samples, axis = (0, 2)) > cutoff)
         significant_inds = sorted_inds[:n_significant_components]
         if is_mcmc:
             mutsigs_samples = sample_file['signatures'].value[significant_inds,:,sample_start:]
