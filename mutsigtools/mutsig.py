@@ -255,7 +255,7 @@ def cosmic_signatures(version='2015'):
         sig_names = sigs.columns.values[sig_cols]
     elif version == '2013':
         # load COSMIC v1 signatures
-        r, sig_names = mutsig.load_signatures(
+        r, sig_names = load_signatures(
             _data_file_path('alexandrov2013_signatures.tsv'))
     else:
         raise ValueError('invalid COSMIC signature version')
