@@ -131,13 +131,11 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                 sigs, sig_names = mutsig.cosmic_signatures()
             else:
                 sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
-        matches, errors = compare_signatures(msi.mutsigs_samples.squeeze(),
-                                             names, sigs,  sig_names,
-                                             top=top, subst_type=subst_type,
-                                             save_path_base=mutsig_comparison_base,
-                                             pages=pages,
-                                             short_sig_names=msi.sig_names)
-        return sigs, sig_names, matches, errors
+        sig_inds, matches, errors = compare_signatures(
+            msi.mutsigs_samples.squeeze(), names, sigs, sig_names,
+            top=top, subst_type=subst_type, short_sig_names=msi.sig_names
+            save_path_base=mutsig_comparison_base, pages=pages)
+        return sigs, sig_names, sig_inds, matches, errors
 
 
 _R_HAT_CUTOFF = 1.1
@@ -206,23 +204,29 @@ def cosine_dissimilarity(p, q):
     return 1 - np.sum(p * q) / np.linalg.norm(p) / np.linalg.norm(q)
 
 
-def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False):
+def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False,
+                     oldstyle=True):
     error_fun = error_fun or cosine_dissimilarity
     #(lambda x, y: np.linalg.norm(x - y))
     errors  = np.array([[error_fun(sig, psig) for psig in pool] for sig in sigs])
     if bipartite:
-        if errors.shape[0] > errors.shape[1]:
+        if errors.shape[0] > errors.shape[1] and oldstyle:
             raise ValueError('pool must be at least as large as sigs when '
                              'using a bipartite matching')
         sig_inds, psig_inds = linear_sum_assignment(errors)
-        assert np.all(sig_inds == np.arange(sig_inds.size))
-        best_inds = psig_inds[:,np.newaxis]
+        if oldstyle:
+            assert np.all(sig_inds == np.arange(sig_inds.size)), sig_inds
         best_errors = errors[sig_inds, psig_inds][:,np.newaxis]
+        psig_inds = psig_inds[:,np.newaxis]
     else:
         ordering = errors.argsort()
-        best_inds = ordering[:,:top]
+        sig_inds = np.arange(ordering.shape[0])
+        psig_inds = ordering[:,:top]
         best_errors = np.array([errors[i,inds] for i, inds in enumerate(best_inds)])
-    return best_inds, best_errors
+    if oldstyle:
+        return psig_inds, best_errors
+    else:
+        return sig_inds, psig_inds, best_errors
 
 
 def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False,
@@ -234,8 +238,11 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
         mean_sigs = np.mean(sigs, axis=2)
     else:
         mean_sigs = sigs
-    matches, errors = match_signatures(mean_sigs, pool, error_fun,
-                                       top, bipartite)
+    sig_inds, pool_matches, errors = match_signatures(mean_sigs, pool, error_fun,
+                                                     top, bipartite, False)
+    sigs = sigs[sig_inds]
+    if sig_names is not None:
+        sig_names = sig_names[sig_inds]
     if plot:
         if save_path_base is not None:
             matches_file = save_path_base + '.pdf'
@@ -246,12 +253,12 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
             matches_grid_file = None
             coverage_file = None
             pages = False
-        plotting.plot_mutsig_matches(matches, errors, sigs, sig_names,
+        plotting.plot_mutsig_matches(pool_matches, errors, sigs, sig_names,
                                      pool, pool_names, subst_type, matches_file,
                                      pages)
         plt.close()
         if sigs.ndim == 3:
-            plotting.plot_mutsig_matches_scatter(matches, errors,
+            plotting.plot_mutsig_matches_scatter(pool_matches, errors,
                                                  sigs, sig_names,
                                                  pool, pool_names,
                                                  subst_type, matches_grid_file,
@@ -270,7 +277,7 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
                                                    pool_names[ind])
             plotting.plot_coverage_grid(percentiles, coverages, titles,
                                         coverage_file)
-    return matches, errors
+    return sig_inds, pool_matches, errors
 
 
 def compute_coverage(samples, true_values, percentiles):
