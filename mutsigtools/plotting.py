@@ -517,7 +517,7 @@ def plot_mutsigs_pca(*args, transform=None, pcs_from=None, kernel=None, ax=None,
     pcs_from: matrix of data from which to infer PCs from. Be default the first
               argument is used
     """
-    if transform is not None and pcs is not None:
+    if transform is not None and pcs_from is not None:
         raise ValueError('only one of "transform" and "pcs_from" and be given')
     if ax is None:
         ax = [plt.gca()]

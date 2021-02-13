@@ -55,8 +55,9 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
-def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
-                          iters=3000, chains=4, seed=1, stan_seed=9000):
+def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1, 
+                          iters=3000, chains=4, seed=1, stan_seed=9000,
+                          use_map = False):
     model = StanModel_cache(model_name='loadings_only')
     K, I = sigs.shape
     if rho is None:
@@ -65,18 +66,24 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
     mu = np.sum(counts) * rho
     data = dict(I=I, K=K, X=counts, r=sigs, a=a, mu=mu, lik_power=lik_power)
     np.random.seed(seed)
-    init_fun = lambda chain_id: dict(
-        theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
+    # init_fun = lambda chain_id: dict(
+    #     theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
+    def init_fun(chain_id=1):
+        dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
     ctrl_dict = dict(max_treedepth=15, adapt_delta=.98)
+    if (use_map == True):
+        return model.optimizing(data=data, seed=stan_seed, 
+            iter=iters, init=init_fun, algorithm="Newton")
     return model.sampling(data=data, seed=stan_seed, chains=chains,
                           iter=iters, init=init_fun, control=ctrl_dict)
 
 
-def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
+def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1, 
                    iters=3000, chains=4, fits=None, normalize=True,
-                   seed=1):
+                   seed=1, use_map = False):
     fits = fits or dict()
     print('inferring loadings for {} samples'.format(len(Xs)))
+    print("zeta = " + str(lik_power))
 
     for s_ind, (sid, X) in enumerate(Xs.items()):
         if sid not in fits:
@@ -84,12 +91,13 @@ def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
             stan_seed = ((hash(sid) + seed) % np.iinfo(np.int32).max)
             fits[sid] = infer_loadings_single(X, sigs, a, rho, lik_power,
                                               iters, chains, stan_seed // 2,
-                                              stan_seed)
+                                              stan_seed, use_map)
     # construct dataframe with results
     loadings = pandas.DataFrame({ 'Signature' : sig_names })
     for sid, fit in fits.items():
         thetas = fit['theta_norm' if normalize else 'theta']
         loadings['{}_mean'.format(sid)] = np.mean(thetas, 0)
+        print(fit)
         # percentiles = (5, 95)
         # for q in percentiles:
         #     loadings['{}_Q{}'.formast(sid, q)] = np.percentile(thetas, q, 0)
@@ -118,7 +126,7 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
                     a_shape=a, a_rate=a, alpha_shape=2, alpha_rate=2/alpha)
     elif model_name.startswith('normalized_gamma_ard'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha)
-    elif model_name == 'normalized_nmf_v2':
+    elif model_name.startswith('normalized_v2'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, alpha0=a, eps=eps,
                     alpha=alpha, a0=a0, b0=b0, lik_power=lik_power)
     else:
