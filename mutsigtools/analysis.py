@@ -133,7 +133,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                 sigs, sig_names = mutsig.pcawg2018_signatures(subst_type)
         sig_inds, matches, errors = compare_signatures(
             msi.mutsigs_samples.squeeze(), names, sigs, sig_names,
-            top=top, subst_type=subst_type, short_sig_names=msi.sig_names
+            top=top, subst_type=subst_type, short_sig_names=msi.sig_names,
             save_path_base=mutsig_comparison_base, pages=pages)
         return sigs, sig_names, sig_inds, matches, errors
 
