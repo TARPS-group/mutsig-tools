@@ -6,6 +6,7 @@ import datetime
 import os.path
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 import h5py
 
 from . import plotting, mutsig, inference, util
@@ -205,17 +206,26 @@ def cosine_dissimilarity(p, q):
     return 1 - np.sum(p * q) / np.linalg.norm(p) / np.linalg.norm(q)
 
 
-def match_signatures(sigs, pool, error_fun=None, top=1):
+def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False):
     error_fun = error_fun or cosine_dissimilarity
     #(lambda x, y: np.linalg.norm(x - y))
     errors  = np.array([[error_fun(sig, psig) for psig in pool] for sig in sigs])
-    ordering = errors.argsort()
-    best_inds = ordering[:,:top]
-    best_errors = np.array([errors[i,inds] for i, inds in enumerate(best_inds)])
+    if bipartite:
+        if errors.shape[0] > errors.shape[1]:
+            raise ValueError('pool must be at least as large as sigs when '
+                             'using a bipartite matching')
+        sig_inds, psig_inds = linear_sum_assignment(errors)
+        assert np.all(sig_inds == np.arange(sig_inds.size))
+        best_inds = psig_inds[:,np.newaxis]
+        best_errors = errors[sig_inds, psig_inds][:,np.newaxis]
+    else:
+        ordering = errors.argsort()
+        best_inds = ordering[:,:top]
+        best_errors = np.array([errors[i,inds] for i, inds in enumerate(best_inds)])
     return best_inds, best_errors
 
 
-def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
+def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False,
                        subst_type=None, error_fun=cosine_dissimilarity,
                        plot=True, save_path_base=None, pages=False,
                        short_sig_names=None):
@@ -224,7 +234,8 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1,
         mean_sigs = np.mean(sigs, axis=2)
     else:
         mean_sigs = sigs
-    matches, errors = match_signatures(mean_sigs, pool, error_fun, top)
+    matches, errors = match_signatures(mean_sigs, pool, error_fun,
+                                       top, bipartite)
     if plot:
         if save_path_base is not None:
             matches_file = save_path_base + '.pdf'
