@@ -55,13 +55,27 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
-def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1, 
+def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, rho=None,
+                         lik_power=1., iters=10000, chains=4,
+                         seed=1, stan_seed=9000):
+    model =  StanModel_cache(model_name='normalized_joint_loadings_only')
+    K, I = sigs.shape
+    _, J = counts.shape
+    rho = rho or np.ones(K)
+    rho /= np.sum(rho)
+    data = dict(I=I, J=J, K=K, X=counts, r=sigs, rho=rho,
+                a0=a0, b0=b0, lik_power=lik_power)
+    np.random.seed(seed)
+    ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
+    return model.sampling(data=data, seed=stan_seed, chains=chains,
+                          iter=iters, init=init_fun, control=ctrl_dict)
+
+def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
                           iters=3000, chains=4, seed=1, stan_seed=9000,
                           use_map = False):
     model = StanModel_cache(model_name='loadings_only')
     K, I = sigs.shape
-    if rho is None:
-        rho = np.ones(K)
+    rho = rho or np.ones(K)
     rho /= np.sum(rho)
     mu = np.sum(counts) * rho
     data = dict(I=I, K=K, X=counts, r=sigs, a=a, mu=mu, lik_power=lik_power)
@@ -72,15 +86,15 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
         dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
     ctrl_dict = dict(max_treedepth=15, adapt_delta=.98)
     if (use_map == True):
-        return model.optimizing(data=data, seed=stan_seed, 
+        return model.optimizing(data=data, seed=stan_seed,
             iter=iters, init=init_fun, algorithm="Newton")
     return model.sampling(data=data, seed=stan_seed, chains=chains,
                           iter=iters, init=init_fun, control=ctrl_dict)
 
 
-def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1, 
+def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
                    iters=3000, chains=4, fits=None, normalize=True,
-                   seed=1, use_map = False):
+                   seed=1, use_map=False):
     fits = fits or dict()
     print('inferring loadings for {} samples'.format(len(Xs)))
     print("zeta = " + str(lik_power))
