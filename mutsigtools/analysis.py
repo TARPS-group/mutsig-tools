@@ -26,8 +26,8 @@ MutSigInference = namedtuple('MutSigInference', ['sig_names',
                                                  'parameters',
                                                  ])
 
-def load_julia_samples(filename, cutoff=1, name_prefix='New Signature ',
-                       verbose=True, sample_start=0):
+def load_samples_h5_file(filename, cutoff=1, name_prefix='New Signature ',
+                         verbose=True, sample_start=0):
     with h5py.File(filename, 'r') as sample_file:
         is_mcmc = 'mus' in sample_file
         if is_mcmc:

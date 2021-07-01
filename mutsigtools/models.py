@@ -70,7 +70,7 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, rho=None,
     return model.sampling(data=data, seed=stan_seed, chains=chains,
                           iter=iters, init=init_fun, control=ctrl_dict)
 
-def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1,
+def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
                           iters=3000, chains=4, seed=1, stan_seed=9000,
                           use_map = False):
     model = StanModel_cache(model_name='loadings_only')
