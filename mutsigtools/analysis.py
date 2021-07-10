@@ -222,7 +222,7 @@ def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False,
         ordering = errors.argsort()
         sig_inds = np.arange(ordering.shape[0])
         psig_inds = ordering[:,:top]
-        best_errors = np.array([errors[i,inds] for i, inds in enumerate(best_inds)])
+        best_errors = np.array([errors[i,inds] for i, inds in enumerate(psig_inds)])
     if oldstyle:
         return psig_inds, best_errors
     else:
