@@ -242,7 +242,7 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
                                                      top, bipartite, False)
     sigs = sigs[sig_inds]
     if sig_names is not None:
-        sig_names = sig_names[sig_inds]
+        sig_names = np.asarray(sig_names)[sig_inds].tolist()
     if plot:
         if save_path_base is not None:
             matches_file = save_path_base + '.pdf'
@@ -267,9 +267,9 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
             # compute coverage and plot
             short_sig_names = short_sig_names or sig_names
             percentiles = np.array([50,60,70,80,90,95,98])
-            coverages = np.zeros((matches.shape[0], top, percentiles.size))
-            titles = np.full((matches.shape[0], top), '', dtype=object)
-            for i, inds in enumerate(matches):
+            coverages = np.zeros((pool_matches.shape[0], top, percentiles.size))
+            titles = np.full((pool_matches.shape[0], top), '', dtype=object)
+            for i, inds in enumerate(pool_matches):
                 for j, ind in enumerate(inds):
                     _, coverages[i,j] = compute_coverage(sigs[i].T, pool[ind],
                                                          percentiles)
