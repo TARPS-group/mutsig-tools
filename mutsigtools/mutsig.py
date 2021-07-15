@@ -72,7 +72,7 @@ class MutSigModel(object):
         ll = self.log_likelihood(theta, r, mu)
         mu_hat = np.mean(ll)
         sigma_squared_hat = np.var(ll)
-        return mu_hat - sigma_squared_hat / 4
+        return mu_hat - sigma_squared_hat / 2
 
     def log_likelihood(self, theta, r, mu, over = "t"):
         #K, I = r.shape
