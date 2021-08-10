@@ -8,7 +8,7 @@ from scipy.stats import multivariate_normal
 
 
 
-def gelman_rubin_diagonostic(samples, multivariate=False,
+def gelman_rubin_diagnostic(samples, multivariate=False,
                              norm_ord=np.inf, splits=2):
     """Calculate the Gelman-Rubin statistic.
 
@@ -41,14 +41,14 @@ def gelman_rubin_diagonostic(samples, multivariate=False,
         splits = max(2, int(splits))
         if n_samples % splits != 0:
             samples = samples[:,:-(n_samples % splits),:]
-        return gelman_rubin_diagonostic(
+        return gelman_rubin_diagnostic(
             samples.reshape((splits,n_samples//splits,-1)),
             multivariate, norm_ord)
 
     is_1d = len(samples.shape) == 2
     if not multivariate and not is_1d:
         assert norm_ord is None or norm_ord > 0.0, 'norm order must be positive'
-        Rhats = [gelman_rubin_diagonostic(samples[:,:,i])
+        Rhats = [gelman_rubin_diagnostic(samples[:,:,i])
                     for i in range(samples.shape[2])]
         if norm_ord is None:
             return np.array(Rhats)

@@ -177,7 +177,7 @@ def check_sample_quality(samples, name=None, thin=1, verbosity=1, **kwargs):
     name = name or 'the parameter'
     if thin > 1:
         samples = samples[:,::thin]
-    R_hats = inference.gelman_rubin_diagonostic(samples, norm_ord=None,
+    R_hats = inference.gelman_rubin_diagnostic(samples, norm_ord=None,
                                                 **kwargs)
     n_too_big = np.sum(R_hats > _R_HAT_CUTOFF)
     if n_too_big == 0:
