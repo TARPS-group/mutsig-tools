@@ -55,20 +55,22 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
-def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, rho=None,
-                         lik_power=1., iters=10000, chains=4,
+def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, a=.1,
+                         rho=None, lik_power=1., iters=10000, chains=4,
                          seed=1, stan_seed=9000):
     model =  StanModel_cache(model_name='normalized_joint_loadings_only')
     K, I = sigs.shape
     _, J = counts.shape
-    rho = rho or np.ones(K)
+    rho = rho or np.ones(J)
     rho /= np.sum(rho)
     data = dict(I=I, J=J, K=K, X=counts, r=sigs, rho=rho,
-                a0=a0, b0=b0, lik_power=lik_power)
+                a0=a0, b0=b0, a=a, lik_power=lik_power)
     np.random.seed(seed)
+    def init_fun(chain_id=1):
+        dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
     ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
     return model.sampling(data=data, seed=stan_seed, chains=chains,
-                          iter=iters, init=init_fun, control=ctrl_dict)
+                          iter=iters, control=ctrl_dict)
 
 
 def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
@@ -93,20 +95,26 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
                           iter=iters, init=init_fun, control=ctrl_dict)
 
 
-def infer_loadings(sigs, sig_names, Xs, a=.1, rho=None, lik_power=1,
-                   iters=3000, chains=4, fits=None, normalize=True,
-                   seed=1, use_map=False):
+def infer_loadings(sigs, sig_names, Xs, a0=.1, b0=.001, a=.1, rho=None, 
+                   lik_power=1, iters=3000, chains=4, fits=None, 
+                   normalize=True, seed=1, use_map=False):
     fits = fits or dict()
     print('inferring loadings for {} samples'.format(len(Xs)))
     print("zeta = " + str(lik_power))
 
-    for s_ind, (sid, X) in enumerate(Xs.items()):
-        if sid not in fits:
-            print(s_ind+1, 'Sample', sid)
-            stan_seed = ((hash(sid) + seed) % np.iinfo(np.int32).max)
-            fits[sid] = infer_joint_loadings(X, sigs, a, rho, lik_power,
-                                             iters, chains, stan_seed // 2,
-                                             stan_seed, use_map)
+    # for s_ind, (sid, X) in enumerate(Xs.items()):
+    #     if sid not in fits:
+    #         print(s_ind+1, 'Sample', sid)
+    #         stan_seed = ((hash(sid) + seed) % np.iinfo(np.int32).max)
+    #         fits[sid] = infer_loadings_single(X, sigs, a, rho, lik_power,
+    #                                          iters, chains, stan_seed // 2,
+    #                                          stan_seed, use_map)
+
+    stan_seed = ((hash(list(Xs.keys())[0]) + seed) % np.iinfo(np.int32).max)
+    counts = pandas.DataFrame.from_dict(Xs).values.astype("int")
+    fits = infer_joint_loadings(sigs, sig_names, counts, a0, b0, a, rho,
+                        lik_power, iters, chains, seed, stan_seed)
+
     # construct dataframe with results
     loadings = pandas.DataFrame({ 'Signature' : sig_names })
     for sid, fit in fits.items():
