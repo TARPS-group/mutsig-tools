@@ -55,7 +55,7 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
-def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, a=.1,
+def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
                          rho=None, lik_power=1., iters=10000, chains=4,
                          seed=1, stan_seed=9000):
     model =  StanModel_cache(model_name='normalized_joint_loadings_only')
@@ -65,6 +65,7 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.1, b0=.001, a=.1,
     rho /= np.sum(rho)
     data = dict(I=I, J=J, K=K, X=counts, r=sigs, rho=rho,
                 a0=a0, b0=b0, a=a, lik_power=lik_power)
+    print("a0: {} b0: {}".format(a0, b0))
     np.random.seed(seed)
     def init_fun(chain_id=1):
         dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
@@ -95,7 +96,7 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
                           iter=iters, init=init_fun, control=ctrl_dict)
 
 
-def infer_loadings(sigs, sig_names, Xs, a0=.1, b0=.001, a=.1, rho=None, 
+def infer_loadings(sigs, sig_names, Xs, a0=.35, b0=.001, a=.1, rho=None, 
                    lik_power=1, iters=3000, chains=4, fits=None, 
                    normalize=True, seed=1, use_map=False):
     fits = fits or dict()
@@ -115,22 +116,20 @@ def infer_loadings(sigs, sig_names, Xs, a0=.1, b0=.001, a=.1, rho=None,
     fits = infer_joint_loadings(sigs, sig_names, counts, a0, b0, a, rho,
                         lik_power, iters, chains, seed, stan_seed)
 
-    # construct dataframe with results
-    loadings = pandas.DataFrame({ 'Signature' : sig_names })
-    for sid, fit in fits.items():
-        thetas = fit['theta_norm' if normalize else 'theta']
-        loadings['{}_mean'.format(sid)] = np.mean(thetas, 0)
-        print(fit)
+    # for sid, fit in fits.items():
+    #     thetas = fit['theta_norm' if normalize else 'theta']
+    #     loadings['{}_mean'.format(sid)] = np.mean(thetas, 0)
+    #     print(fit)
         # percentiles = (5, 95)
         # for q in percentiles:
         #     loadings['{}_Q{}'.formast(sid, q)] = np.percentile(thetas, q, 0)
         #loadings[sid + '-std'] = np.std(fit['theta_norm'], 0)
 
-    return fits, loadings
+    return fits
 
 
 def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
-              a0=2, b0=4, lik_power=1., no_rho=False, seed=1, chains=1,
+              a0=0.35, b0=0.001, lik_power=1., no_rho=False, seed=1, chains=1,
               iters=1000, alg='MCMC', init=None, **kwargs):
     if alg not in ['MCMC', 'VB', 'MAP']:
         raise ValueError('invalid algorithm "{}"'.format(alg))
