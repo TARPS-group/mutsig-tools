@@ -3,7 +3,6 @@ data {
     int<lower=1> J;
     int<lower=1> K;   // maximum number of components
     int<lower=0> X[I, J];
-    row_vector<lower=0>[J] rho;
     real<lower=0> alpha;
     real<lower=0> alpha0;
     real<lower=0> eps;
@@ -40,11 +39,11 @@ model {
             for (k in 1:K)
                 mutation_rate += r[k,i]*theta[k,j];
             if (lik_power == 1)
-                X[i, j] ~ poisson(rho[j] * mutation_rate);
+                X[i, j] ~ poisson(mutation_rate);
             else {
                 if (X[i, j] > 0)
                     target += lik_power * X[i, j] * log(mutation_rate);
-                target += -lik_power * rho[j] * mutation_rate;
+                target += -lik_power * mutation_rate;
             }
         }
 }

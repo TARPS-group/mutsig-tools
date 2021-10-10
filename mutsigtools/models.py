@@ -62,7 +62,6 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
     K, I = sigs.shape
     _, J = counts.shape
     rho = rho or np.ones(J)
-    rho /= np.sum(rho)
     data = dict(I=I, J=J, K=K, X=counts, r=sigs, rho=rho,
                 a0=a0, b0=b0, a=a, lik_power=lik_power)
     print("a0: {} b0: {}".format(a0, b0))
