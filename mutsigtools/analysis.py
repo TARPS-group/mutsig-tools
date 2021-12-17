@@ -90,7 +90,7 @@ def load_samples_h5_file(filename, cutoff=1, name_prefix='New Signature ',
 ### Visualizations ###
 
 
-def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
+def basic_mutsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
                                     loadings_analysis=True, top=2,
                                     use_cosmic=True, save_path=None,
                                     pages=False, sigs=None, sig_names=None):
@@ -140,7 +140,7 @@ def basic_mugsig_inference_analysis(msi, subst_type=None, mutsigs_analysis=True,
 
 _R_HAT_CUTOFF = 1.1
 
-def check_mugsig_inference_quality(msis, orderings=None, thin=1, verbosity=1, **kwargs):
+def check_mutsig_inference_quality(msis, orderings=None, thin=1, verbosity=1, **kwargs):
     if orderings is None and isinstance(msis, tuple):
         orderings = [list(range(msis.loadings_samples.shape[0]))]
         msis  = [msis]

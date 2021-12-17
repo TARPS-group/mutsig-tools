@@ -13,6 +13,11 @@ import pandas
 from .util import Timer, _data_file_path
 
 
+from scipy.optimize import minimize
+from scipy.stats import invgamma
+import math
+
+
 def _stan_model_cache_dir():
     return _data_file_path('cached-stan-models')
 
@@ -53,6 +58,24 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
             pickle.dump(sm, f)
 
     return sm
+
+
+def set_prior_hyperparameters(param1, param2, sparse = True):
+    if sparse:
+        p = param1
+        l99 = param2
+        def fun_sparse (params, p, l99):
+            a, b = math.exp(params[0]), math.exp(params[1])
+            return (invgamma.ppf(p, a, scale = b) - 1.)**2 + (invgamma.ppf(0.99, a, scale = b) - l99)**2
+        params = minimize(fun_sparse, x0 = np.array([-1, -1]), args = (p, l99), method = "Nelder-Mead", options = {"maxiter": 5000})
+    else:
+        l1 = param1
+        l99 = param2
+        def fun (params, l1, l99):
+            a, b = math.exp(params[0]), math.exp(params[1])
+            return (invgamma.ppf(0.01, a, scale = b) - l1)**2 + (invgamma.ppf(0.99, a, scale = b) - l99)**2
+        params = minimize(fun, x0 = np.array([-1, -1]), args = (l1, l99), method = "Nelder-Mead", options = {"maxiter": 5000})
+    return math.exp(params.x[0]), math.exp(params.x[1])
 
 
 def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,

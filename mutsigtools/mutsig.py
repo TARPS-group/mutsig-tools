@@ -214,31 +214,76 @@ def load_signatures(fname, n_substitutions=96):
     return r, sig_names
 
 
-def pcawg2018_signatures(subst_type=None):
-    if subst_type in [None, 'SBS', 'SBS-validated']:
-        filename = 'sigProfiler_SBS_signatures_2018_03_28.csv'
-        n_skip_cols = 2
-    elif subst_type == 'DBS':
-        filename = 'sigProfiler_DBS_signatures.csv'
-        n_skip_cols = 1
-    elif subst_type == 'INDEL':
-        filename = 'sigProfiler_ID_signatures.csv'
-        n_skip_cols = 1
-    else:
-        raise ValueError('invalid substitution type "{}"'.format(subst_type))
-    sigs = pandas.read_csv(_data_file_path(filename))
-    r = sigs.iloc[:,n_skip_cols:].values.T
-    r[r < 0] = 0
-    r /= np.sum(r, axis=1, keepdims=True)
-    sig_names = sigs.columns.values[n_skip_cols:]
-    if subst_type == 'SBS-validated':
-        return r[:49], sig_names[:49]
-    else:
-        return r, sig_names
+# def pcawg2018_signatures(subst_type=None):
+#     if subst_type in [None, 'SBS', 'SBS-validated']:
+#         filename = 'sigProfiler_SBS_signatures_2018_03_28.csv'
+#         n_skip_cols = 2
+#     elif subst_type == 'DBS':
+#         filename = 'sigProfiler_DBS_signatures.csv'
+#         n_skip_cols = 1
+#     elif subst_type == 'INDEL':
+#         filename = 'sigProfiler_ID_signatures.csv'
+#         n_skip_cols = 1
+#     else:
+#         raise ValueError('invalid substitution type "{}"'.format(subst_type))
+#     sigs = pandas.read_csv(_data_file_path(filename))
+#     r = sigs.iloc[:,n_skip_cols:].values.T
+#     r[r < 0] = 0
+#     r /= np.sum(r, axis=1, keepdims=True)
+#     sig_names = sigs.columns.values[n_skip_cols:]
+#     if subst_type == 'SBS-validated':
+#         return r[:49], sig_names[:49]
+#     else:
+#         return r, sig_names
 
 
-def cosmic_signatures(version='2015'):
-    if version == '2015':
+def pcawg2018_SBS_names(validated = False):
+    SBSes = ['SBS1', 'SBS2', 'SBS3', 'SBS4', 'SBS5', 'SBS6', 'SBS7a', 'SBS7b', 'SBS7c', 'SBS7d', 'SBS8', 'SBS9', 'SBS10a', 'SBS10b', 'SBS11', 'SBS12', 'SBS13', 'SBS14', 'SBS15', 'SBS16', 'SBS17a', 'SBS17b', 'SBS18', 'SBS19', 'SBS20', 'SBS21', 'SBS22', 'SBS23', 'SBS24', 'SBS25', 'SBS26', 'SBS27', 'SBS28', 'SBS29', 'SBS30', 'SBS31', 'SBS32', 'SBS33', 'SBS34', 'SBS35', 'SBS36', 'SBS37', 'SBS38', 'SBS39', 'SBS40', 'SBS41', 'SBS42', 'SBS43', 'SBS44', 'SBS45', 'SBS46', 'SBS47', 'SBS48', 'SBS49', 'SBS50', 'SBS51', 'SBS52', 'SBS53', 'SBS54', 'SBS55', 'SBS56', 'SBS57', 'SBS58', 'SBS59', 'SBS60', 'SBS84', 'SBS85', 'SBS86', 'SBS87', 'SBS88', 'SBS89', 'SBS90']
+    if validated: 
+        SBSes = SBSes[:49]
+    return SBSes
+
+
+def pcawg2018_SBS_to_index(sbs = []):
+    if sbs == []:
+        return [i + 1 for i in range(len(pcawg2018_SBS_names()))]
+    return [pcawg2018_SBS_names().index("SBS" + str(s)) + 1 for s in sbs]
+
+
+def pcawg2018_index_to_SBS(index = [], no_prefix = False):    
+    if index == []:
+        lst = pcawg2018_SBS_names()
+    else:
+        lst = [pcawg2018_SBS_names()[i - 1] for i in index] 
+    if no_prefix:
+        lst = [s[3:] for s in lst]
+    return lst
+
+
+def cosmic_signatures(version='2018', subst_type = None):
+    if version == '2018':
+        # load PCAWG/COSMIC v3 signatures
+        if subst_type in [None, 'SBS', 'SBS-validated']:
+            filename = 'sigProfiler_SBS_signatures_2018_03_28.csv'
+            n_skip_cols = 2
+        elif subst_type == 'DBS':
+            filename = 'sigProfiler_DBS_signatures.csv'
+            n_skip_cols = 1
+        elif subst_type == 'INDEL':
+            filename = 'sigProfiler_ID_signatures.csv'
+            n_skip_cols = 1
+        else:
+            raise ValueError('invalid substitution type "{}"'.format(subst_type))
+        sigs = pandas.read_csv(_data_file_path(filename))
+        r = sigs.iloc[:,n_skip_cols:].values.T
+        r[r < 0] = 0
+        r /= np.sum(r, axis=1, keepdims=True)
+        sig_names = sigs.columns.values[n_skip_cols:]
+        if subst_type == 'SBS-validated':
+            return r[:49], sig_names[:49]
+        else:
+            return r, sig_names
+    elif version == '2015':
         # load COSMIC v2 signatures
         sigs = pandas.read_csv(_data_file_path('alexandrov2015_signatures.tsv'),
                                sep='\t')
