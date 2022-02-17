@@ -31,32 +31,32 @@ def load_samples_h5_file(filename, cutoff=1, name_prefix='New Signature ',
     with h5py.File(filename, 'r') as sample_file:
         is_mcmc = 'mus' in sample_file
         if is_mcmc:
-            expected_loadings_samples = sample_file['mus'].value[:,:,sample_start:]
+            expected_loadings_samples = sample_file['mus'][()][:,:,sample_start:]
         else:
             print(sample_file['value'].shape)
-            expected_loadings_samples = sample_file['value'].value[np.newaxis,:,np.newaxis]
+            expected_loadings_samples = sample_file['value'][()][np.newaxis,:,np.newaxis]
         mean_expected_loadings = np.mean(expected_loadings_samples,
                                          axis=-1).squeeze()
         sorted_inds = np.argsort(mean_expected_loadings)[::-1]
         n_significant_components = np.sum(np.median(expected_loadings_samples, axis = (0, 2)) > cutoff)
         significant_inds = sorted_inds[:n_significant_components]
         if is_mcmc:
-            mutsigs_samples = sample_file['signatures'].value[significant_inds,:,sample_start:]
-            loadings_samples = sample_file['loadings'].value[significant_inds,:,sample_start:]
+            mutsigs_samples = sample_file['signatures'][()][significant_inds,:,sample_start:]
+            loadings_samples = sample_file['loadings'][()][significant_inds,:,sample_start:]
         else:
-            mutsigs_samples = sample_file['signatures'].value[significant_inds,:,np.newaxis]
-            loadings_samples = sample_file['loadings'].value[:,significant_inds,np.newaxis]
+            mutsigs_samples = sample_file['signatures'][()][significant_inds,:,np.newaxis]
+            loadings_samples = sample_file['loadings'][()][:,significant_inds,np.newaxis]
             loadings_samples = np.swapaxes(loadings_samples, 1, 0)
-        # loading_samples_all = sample_file['loadings'].value
+        # loading_samples_all = sample_file['loadings'][()]
         if 'runtime' in sample_file:
-            runtime = sample_file['runtime'].value
+            runtime = sample_file['runtime'][()]
         else:
             runtime = np.nan
         parameters = dict(K0=sorted_inds.size)
         for param in ['a', 'a0', 'b0', 'alpha', 'eps',
                       'zeta', 'rho', 'J0', 'J0_mean']:
             if param in sample_file:
-                parameters[param] = sample_file[param].value
+                parameters[param] = sample_file[param][()]
 
     if verbose:
         print(n_significant_components, 'significant components',
