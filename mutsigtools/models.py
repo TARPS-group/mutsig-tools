@@ -115,7 +115,8 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
         return model.optimizing(data=data, seed=stan_seed,
             iter=iters, init=init_fun, algorithm="Newton")
     return model.sampling(data=data, seed=stan_seed, chains=chains,
-                          iter=iters, init=init_fun, control=ctrl_dict)
+                          iter=iters, init=init_fun, control=ctrl_dict,
+                          check_hmc_diagnostics=True)
 
 
 def infer_loadings(sigs, sig_names, Xs, a0=.35, b0=.001, a=.1, rho=None, 

@@ -5,9 +5,9 @@ data {
     int<lower=0> X[I, J];
     simplex[I] r[K];
     real<lower=0> rho[J];
+    real<lower=0> a;
     real<lower=0> a0;
     real<lower=0> b0;
-    real<lower=0> a;
     real<lower=0, upper=1> lik_power;
 }
 

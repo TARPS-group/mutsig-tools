@@ -237,7 +237,7 @@ def load_signatures(fname, n_substitutions=96):
 #         return r, sig_names
 
 
-def cosmic_v3_SBS_names(validated = False):
+def cosmic_v3_SBS_names(validated = True):
     SBSes = ['SBS1', 'SBS2', 'SBS3', 'SBS4', 'SBS5', 'SBS6', 'SBS7a', 'SBS7b', 'SBS7c', 'SBS7d', 'SBS8', 'SBS9', 'SBS10a', 'SBS10b', 'SBS11', 'SBS12', 'SBS13', 'SBS14', 'SBS15', 'SBS16', 'SBS17a', 'SBS17b', 'SBS18', 'SBS19', 'SBS20', 'SBS21', 'SBS22', 'SBS23', 'SBS24', 'SBS25', 'SBS26', 'SBS27', 'SBS28', 'SBS29', 'SBS30', 'SBS31', 'SBS32', 'SBS33', 'SBS34', 'SBS35', 'SBS36', 'SBS37', 'SBS38', 'SBS39', 'SBS40', 'SBS41', 'SBS42', 'SBS43', 'SBS44', 'SBS45', 'SBS46', 'SBS47', 'SBS48', 'SBS49', 'SBS50', 'SBS51', 'SBS52', 'SBS53', 'SBS54', 'SBS55', 'SBS56', 'SBS57', 'SBS58', 'SBS59', 'SBS60', 'SBS84', 'SBS85', 'SBS86', 'SBS87', 'SBS88', 'SBS89', 'SBS90']
     if validated: 
         SBSes = SBSes[:49]
@@ -260,24 +260,24 @@ def cosmic_v3_index_to_SBS(index = [], no_prefix = False):
     return lst
 
 
-def cosmic_signatures(version='v3.2', subst_type = None): 
+def cosmic_signatures(version='v3', subst_type = 'SBS', validated = True): 
     # options are v3.2, v3, v2, v1
     if version == 'v3.2' or version == 'v3':
         # load PCAWG/COSMIC v3 signatures
-        if subst_type in [None, 'SBS', 'SBS-validated']:
+        if subst_type in [None, 'SBS']:
             st = 'SBS'
         elif subst_type not in ['DBS', 'ID']:
             raise ValueError('invalid substitution type "{}"'.format(subst_type))
         else:
             st = subst_type
         filename = 'COSMIC_' + version + '_' + st + '_GRCh37.tsv'
-        n_skip_cols = 1
         sigs = pandas.read_csv(_data_file_path(filename), sep = '\t')
-        r = sigs.iloc[:,n_skip_cols:].values.T
+        sigs = sigs.set_index("Type").T[substitution_names()]
+        r = sigs.values
         r[r < 0] = 0
         r /= np.sum(r, axis=1, keepdims=True)
-        sig_names = sigs.columns.values[n_skip_cols:]
-        if subst_type == 'SBS-validated':
+        sig_names = sigs.index.values
+        if validated:
             return r[:49], sig_names[:49]
         else:
             return r, sig_names
@@ -285,8 +285,7 @@ def cosmic_signatures(version='v3.2', subst_type = None):
         # load COSMIC v2 signatures
         sigs = pandas.read_csv(_data_file_path('alexandrov2015_signatures.tsv'),
                                sep='\t')
-        our_ordering = np.array(["{}[{}>{}]{}".format(s[0],s[4],s[-1],s[2])
-                                 for s in construct_substitution_types()])
+        our_ordering = substitution_names()
         inds = np.argsort(our_ordering)
         rev_inds = np.argsort(inds)
         testing.assert_array_equal(our_ordering[inds],
