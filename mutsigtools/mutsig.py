@@ -54,7 +54,7 @@ def infer_variant_type_probabilities(counts, signatures, type_sig_probs,
 ### Models ###
 
 class MutSigModel(object):
-    def __init__(self, counts, a, a0=0, b0=0, alpha=0, rho=None, K0=None):
+    def __init__(self, counts, a=0, a0=0, b0=0, alpha=0, rho=None, K0=None):
         self.counts = counts
         self.a = a
         self.a0 = a0
@@ -88,7 +88,10 @@ class MutSigModel(object):
             axis = (0, 1)
         elif over == "n":
             axis = (0, 2)
-        rates = self.rho[:,:,np.newaxis] * np.einsum('ijk,ilk->jlk', r, theta)
+        if self.rho is None:
+            rates = np.einsum('ijk,ilk->jlk', r, theta)
+        else:
+            rates = self.rho[:,:,np.newaxis] * np.einsum('ijk,ilk->jlk', r, theta)
         # print(rates.shape)  # order is d x n x t
         ll = np.nansum(stats.poisson.logpmf(self.counts[:,:,np.newaxis], rates), axis=axis) 
         return ll

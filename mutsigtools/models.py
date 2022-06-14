@@ -151,7 +151,7 @@ def infer_loadings(sigs, sig_names, Xs, a0=.35, b0=.001, a=.1, rho=None,
     return fits
 
 
-def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
+def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
               a0=0.35, b0=0.001, lik_power=1., no_rho=False, seed=1, chains=1,
               iters=1000, alg='MCMC', init=None, **kwargs):
     if alg not in ['MCMC', 'VB', 'MAP']:
@@ -172,11 +172,11 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=0.5, eps=0.001,
     elif model_name.startswith('normalized_gamma_ard'):
         data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha)
     elif model_name.startswith('normalized_v2'):
-        data = dict(I=I, J=J, K=K, X=counts, rho=rho, alpha0=a, eps=eps,
-                    alpha=alpha, a0=a0, b0=b0, lik_power=lik_power)
+        data = dict(I=I, J=J, K=K, X=counts, alpha0=alpha, 
+                    a0=a0, b0=b0)
     else:
-        data = dict(I=I, J=J, K=K, X=counts, rho=rho, J0=J0, a=a, alpha=alpha,
-                    eps=eps)
+        data = dict(I=I, J=J, K=K, X=counts, J0=J0, a=a, alpha0=alpha,
+                    a0=a0, b0=b0)
     if (model.model_name.startswith('power')
         or model.model_name.startswith('normalized')):
         data['lik_power'] = lik_power

@@ -3,9 +3,7 @@ data {
     int<lower=1> J;
     int<lower=1> K;   // maximum number of components
     int<lower=0> X[I, J];
-    real<lower=0> alpha;
     real<lower=0> alpha0;
-    real<lower=0> eps;
     real<lower=0> a0;
     real<lower=0> b0;
     real<lower=0, upper=1> lik_power;
@@ -13,7 +11,7 @@ data {
 }
 
 transformed data {
-    vector<lower=0>[I] alpha_array = rep_vector(alpha, I);
+    vector<lower=0>[I] alpha_array = rep_vector(alpha0, I);
 }
 
 parameters {
@@ -24,11 +22,11 @@ parameters {
 }
 
 model {
-    real mutation_rate;
+    real mutation_rate; 
 
     for (k in 1:K) {
-        mu[k] ~ inv_gamma(alpha0, eps);
-        a[k] ~ inv_gamma(a0, b0);
+        mu[k] ~ inv_gamma(a0, b0);
+        a[k] ~ inv_gamma(4, 2);
         theta[k] ~ gamma(a[k], a[k] / mu[k]);
         r[k] ~ dirichlet(alpha_array);
     }
