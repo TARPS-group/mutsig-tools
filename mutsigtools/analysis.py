@@ -6,6 +6,7 @@ import datetime
 import os.path
 
 import numpy as np
+import pandas
 from scipy.optimize import linear_sum_assignment
 import h5py
 
@@ -204,11 +205,10 @@ def cosine_dissimilarity(p, q):
     return 1 - np.sum(p * q) / np.linalg.norm(p) / np.linalg.norm(q)
 
 
-def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False,
-                     oldstyle=True):
+def match_signatures(sigs, pool, error_fun=None, top=1, bipartite=False, oldstyle=True):
     error_fun = error_fun or cosine_dissimilarity
     #(lambda x, y: np.linalg.norm(x - y))
-    errors  = np.array([[error_fun(sig, psig) for psig in pool] for sig in sigs])
+    errors = np.array([[error_fun(sig, psig) for psig in pool] for sig in sigs])
     if bipartite:
         if errors.shape[0] > errors.shape[1] and oldstyle:
             raise ValueError('pool must be at least as large as sigs when '
@@ -243,6 +243,11 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
     sigs = sigs[sig_inds]
     if sig_names is not None:
         sig_names = np.asarray(sig_names)[sig_inds].tolist()
+    if save_path_base is not None: 
+        matches_list_file = save_path_base + '-list.csv'
+        d = {"Loadings" : np.asarray(sig_names)[sig_inds].tolist(), "COSMIC" : [s for ss in np.asarray(pool_names)[pool_matches].tolist() for s in ss], "Cosine Error" : [e for ee in errors.tolist() for e in ee]}
+        df = pandas.DataFrame(d)
+        df.to_csv(matches_list_file, index = False)
     if plot:
         if save_path_base is not None:
             matches_file = save_path_base + '.pdf'
