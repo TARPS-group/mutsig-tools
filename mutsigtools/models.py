@@ -4,7 +4,14 @@ import pickle
 from hashlib import md5
 
 from sklearn.decomposition import NMF
-import pystan
+
+try:
+    import stan                     
+except ImportError:
+    import pystan
+    pystan3 = False
+else:
+    pystan3 = True
 
 import h5py
 import numpy as np
@@ -60,6 +67,7 @@ def StanModel_cache(model_code=None, model_name=None, **kwargs):
     return sm
 
 
+# a0, b0 hyperparameters for loadings prior
 def set_prior_hyperparameters(param1, param2, sparse = True):
     if sparse:
         p = param1
@@ -81,7 +89,6 @@ def set_prior_hyperparameters(param1, param2, sparse = True):
 def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
                          rho=None, lik_power=1., iters=10000, chains=4,
                          seed=1, stan_seed=9000):
-    model =  StanModel_cache(model_name='normalized_joint_loadings_only')
     K, I = sigs.shape
     _, J = counts.shape
     rho = rho or np.ones(J)
@@ -91,15 +98,22 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
     np.random.seed(seed)
     def init_fun(chain_id=1):
         dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
-    ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
-    return model.sampling(data=data, seed=stan_seed, chains=chains,
-                          iter=iters, control=ctrl_dict)
+    if pystan3:
+        model_file = _data_file_path('normalized_joint_loadings_only.stan')
+        with open(model_file) as f:
+            model_code = f.read()
+        model = stan.build(model_code, data = data, random_seed = stan_seed)
+        return model.sample(init=init_fun, num_samples = iters / 2, num_warmup = iters / 2)
+    else:
+        model = StanModel_cache(model_name='normalized_joint_loadings_only')
+        ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
+        return model.sampling(data=data, seed=stan_seed, chains=chains,
+                              init=init_fun, iter=iters, control=ctrl_dict)
 
 
 def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
                           iters=3000, chains=4, seed=1, stan_seed=9000,
                           use_map = False):
-    model = StanModel_cache(model_name='loadings_only')
     K, I = sigs.shape
     rho = rho or np.ones(K)
     rho /= np.sum(rho)
@@ -111,12 +125,21 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
     def init_fun(chain_id=1):
         dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
     ctrl_dict = dict(max_treedepth=15, adapt_delta=.98)
-    if (use_map == True):
-        return model.optimizing(data=data, seed=stan_seed,
-            iter=iters, init=init_fun, algorithm="Newton")
-    return model.sampling(data=data, seed=stan_seed, chains=chains,
-                          iter=iters, init=init_fun, control=ctrl_dict,
-                          check_hmc_diagnostics=True)
+    if pystan3:
+        model_file = _data_file_path('loadings_only.stan')
+        with open(model_file) as f:
+            model_code = f.read()
+        model = stan.build(model_code, data = data, random_seed = stan_seed)
+        return model.sample(init=init_fun, num_samples = iters / 2, num_warmup = iters / 2)
+    else:
+        model = StanModel_cache(model_name='loadings_only')
+        ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
+        if (use_map == True):
+            return model.optimizing(data=data, seed=stan_seed,
+                iter=iters, init=init_fun, algorithm="Newton")
+        return model.sampling(data=data, seed=stan_seed, chains=chains,
+                              iter=iters, init=init_fun, control=ctrl_dict,
+                              check_hmc_diagnostics=True)
 
 
 def infer_loadings(sigs, sig_names, Xs, a0=.35, b0=.001, a=.1, rho=None, 
@@ -153,7 +176,7 @@ def infer_loadings(sigs, sig_names, Xs, a0=.35, b0=.001, a=.1, rho=None,
 
 def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
               a0=0.35, b0=0.001, lik_power=1., no_rho=False, seed=1, chains=1,
-              iters=1000, alg='MCMC', init=None, **kwargs):
+              iters=1000, warmup = 500, alg='MCMC', init=None, **kwargs):
     if alg not in ['MCMC', 'VB', 'MAP']:
         raise ValueError('invalid algorithm "{}"'.format(alg))
     I, J = counts.shape
@@ -161,7 +184,6 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
     J0 = J0 or J
     rho = np.ones(J) if no_rho else .01 * np.sum(counts, axis=0)
     print('seed =', seed)
-    model = StanModel_cache(model_name=model_name)
     if model_name.startswith('gamma_NMF'):
         data = dict(I=I, J=J, K=K, X=counts, sample_activity_shape=alpha,
                     theta_shape=alpha, subst_pop_shape=alpha, r_shape=alpha,
@@ -177,8 +199,8 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
     else:
         data = dict(I=I, J=J, K=K, X=counts, J0=J0, a=a, alpha0=alpha,
                     a0=a0, b0=b0)
-    if (model.model_name.startswith('power')
-        or model.model_name.startswith('normalized')):
+    if (model_name.startswith('power')
+        or model_name.startswith('normalized')):
         data['lik_power'] = lik_power
     if model.model_name.startswith('unnormalized_approx_NMF'):
         del data['a']
@@ -198,17 +220,32 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
         init_mu = np.mean(init_loadings, axis=0)
         return dict(theta=init_loadings.T, r=init_sigs, mu=init_mu)
     init = init or init_fun
-    with Timer('inference') as timer:
-        if alg == 'MCMC':
-            fit = model.sampling(data=data, seed=seed, chains=chains,
-                                 iter=iters, check_hmc_diagnostics=False,
-                                 init=init, **kwargs)
-            pystan.check_hmc_diagnostics(fit)
-        elif alg == 'VB':
-            fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
-        else:
-            fit = model.optimizing(data=data, seed=seed, iter=iters*100,
-                                   init=init, **kwargs)
+    if pystan3:
+        if model_name is None:
+            raise ValueError('model_name must be provided')
+        elif alg != 'MCMC':
+            raise ValueError('alg must be MCMC for PyStan 3')
+        model_file = _data_file_path(model_name + '.stan')
+        if not os.path.isfile(model_file):
+            raise ValueError('invalid model "{}"'.format(model_name))
+        with open(model_file) as f:
+            model_code = f.read()
+        model = stan.build(model_code, data = data, random_seed = seed)
+        with Timer('inference') as timer:
+            fit = model.sample(num_chains = 1, init = init, num_samples = iters - warmup, num_warmup = warmup)
+    else:
+        model = StanModel_cache(model_name=model_name)
+        with Timer('inference') as timer:
+            if alg == 'MCMC':
+                fit = model.sampling(data=data, seed=seed, chains=chains,
+                                     iter=iters, check_hmc_diagnostics=False,
+                                     init=init, **kwargs)
+                pystan.check_hmc_diagnostics(fit)
+            elif alg == 'VB':
+                fit = model.vb(data=data, seed=seed, iter=iters*100, **kwargs)
+            else:
+                fit = model.optimizing(data=data, seed=seed, iter=iters*100,
+                                       init=init, **kwargs)
     return fit, data, timer.interval
 
 

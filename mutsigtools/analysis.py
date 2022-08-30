@@ -245,7 +245,7 @@ def compare_signatures(sigs, sig_names, pool, pool_names, top=1, bipartite=False
         sig_names = np.asarray(sig_names)[sig_inds].tolist()
     if save_path_base is not None: 
         matches_list_file = save_path_base + '-list.csv'
-        d = {"Loadings" : np.asarray(sig_names)[sig_inds].tolist(), "COSMIC" : [s for ss in np.asarray(pool_names)[pool_matches].tolist() for s in ss], "Cosine Error" : [e for ee in errors.tolist() for e in ee]}
+        d = {"Loadings" : sig_names, "COSMIC" : [s for ss in np.asarray(pool_names)[pool_matches].tolist() for s in ss], "Cosine Error" : [e for ee in errors.tolist() for e in ee]}
         df = pandas.DataFrame(d)
         df.to_csv(matches_list_file, index = False)
     if plot:
