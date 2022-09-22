@@ -103,12 +103,12 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
         with open(model_file) as f:
             model_code = f.read()
         model = stan.build(model_code, data = data, random_seed = stan_seed)
-        return model.sample(init=init_fun, num_samples = iters / 2, num_warmup = iters / 2)
+        return model.sample(num_samples = iters / 2, num_warmup = iters / 2)
     else:
         model = StanModel_cache(model_name='normalized_joint_loadings_only')
         ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
         return model.sampling(data=data, seed=stan_seed, chains=chains,
-                              init=init_fun, iter=iters, control=ctrl_dict)
+                              iter=iters, control=ctrl_dict)
 
 
 def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
@@ -130,7 +130,7 @@ def infer_loadings_single(counts, sigs, a=.1, rho=None, lik_power=1.,
         with open(model_file) as f:
             model_code = f.read()
         model = stan.build(model_code, data = data, random_seed = stan_seed)
-        return model.sample(init=init_fun, num_samples = iters / 2, num_warmup = iters / 2)
+        return model.sample(num_samples = iters / 2, num_warmup = iters / 2)
     else:
         model = StanModel_cache(model_name='loadings_only')
         ctrl_dict = dict(max_treedepth=12, adapt_delta=.98)
