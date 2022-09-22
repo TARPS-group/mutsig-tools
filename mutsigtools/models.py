@@ -96,8 +96,6 @@ def infer_joint_loadings(sigs, sig_names, counts, a0=.35, b0=.001, a=.1,
                 a0=a0, b0=b0, a=a, lik_power=lik_power)
     print("a0: {} b0: {}".format(a0, b0))
     np.random.seed(seed)
-    def init_fun(chain_id=1):
-        dict(theta=np.sum(mu) * np.random.dirichlet(np.ones(K)))
     if pystan3:
         model_file = _data_file_path('normalized_joint_loadings_only.stan')
         with open(model_file) as f:
