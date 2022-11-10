@@ -291,8 +291,6 @@ def cosmic_signatures(version='v3', subst_type = 'SBS', validated = True):
         our_ordering = substitution_names()
         inds = np.argsort(our_ordering)
         rev_inds = np.argsort(inds)
-        testing.assert_array_equal(our_ordering[inds],
-                                      sigs['Somatic Mutation Type'].values)
         testing.assert_array_equal(our_ordering,
                                       sigs['Somatic Mutation Type'].values[rev_inds])
         sig_cols = sigs.columns.str.startswith('Signature')

@@ -200,7 +200,7 @@ def fit_model(model_name, counts, K, J0=None, a=1., alpha=1., eps=0.001,
     if (model_name.startswith('power')
         or model_name.startswith('normalized')):
         data['lik_power'] = lik_power
-    if model.model_name.startswith('unnormalized_approx_NMF'):
+    if model_name.startswith('unnormalized_approx_NMF'):
         del data['a']
         data['xi1'] = 2.9809779984016664
         data['xi2'] = -0.9856102482002419
